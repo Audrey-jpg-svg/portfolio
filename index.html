@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HEO GYEONGMI</title>
+  <!-- Safari 탭 막대 색: 컬러 모드가 바뀌면 app.js가 함께 바꿈 -->
+  <meta name="theme-color" content="#FFD4E7" id="themeColor">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 0. INTRO: 피냐타 인터랙션 -->
+  <section id="intro" class="intro" hidden>
+    <button class="skip" id="skipBtn">Skip</button>
+    <div class="pinata-wrap" id="pinata">
+      <div class="pinata"><img src="images/pinata-bunny.png" alt="Rainbow bunny piñata" draggable="false"></div>
+      <p class="hit">HIT HIT!</p>
+    </div>
+    <div class="confetti" id="confetti" aria-hidden="true"></div>
+    <!-- 피냐타 깨는 동안 커서 대신 막대기가 마우스를 따라다님 -->
+    <img class="stick" id="stickCursor" src="images/pinata-stick.png" alt="" aria-hidden="true" draggable="false">
+    <p class="intro-hint" id="introHint">피냐타를 3번 쳐 보세요</p>
+  </section>
+
+  <!-- 공통: 상단 메뉴 -->
+  <header class="nav">
+    <a href="#home" class="logo">HEO GYEONGMI</a>
+    <nav>
+      <a href="#work" data-nav="work">Work</a>
+      <a href="#playground" data-nav="playground">Playground</a>
+      <a href="#about" data-nav="about">About</a>
+      <button class="shuffle-chip" id="shuffleBtn" type="button" aria-label="Shuffle colors" title="Shuffle colors"></button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- 1. HOME -->
+    <section class="page" id="page-home">
+      <div class="stage" id="stage">
+        <p class="drop-text" id="dropText">drag something interesting</p>
+      </div>
+      <div class="legend" id="homeLegend"></div>
+    </section>
+
+    <!-- 2. WORK: 왼쪽 글, 오른쪽 색 패널 -->
+    <section class="page split-page" id="page-work" hidden>
+      <div class="split-row split-title">
+        <div class="split-left">
+          <h1 class="big">Work</h1>
+          <div class="filters" id="workFilters"></div>
+        </div>
+        <div class="split-right title-panel" id="workTitlePanel"></div>
+      </div>
+      <div id="workList"></div>
+    </section>
+
+    <!-- 3. PROJECT (상세: 뼈대만) -->
+    <section class="page" id="page-project" hidden>
+      <a href="#work" class="back" id="projectBack">← Work</a>
+      <div class="project-head">
+        <div id="projectDot"></div>
+        <div>
+          <h1 id="projectTitle"></h1>
+          <p class="muted" id="projectDomains"></p>
+        </div>
+      </div>
+      <div class="placeholder">상세 페이지 준비 중</div>
+      <a class="next" id="projectNext" href="#">Next →</a>
+    </section>
+
+    <!-- 4. PLAYGROUND -->
+    <section class="page split-page" id="page-playground" hidden>
+      <div class="split-row split-title">
+        <div class="split-left">
+          <h1 class="big">Playground</h1>
+          <p class="item-tag">Experiments</p>
+          <hr class="rule">
+          <p class="item-desc">바이브 코딩으로 만든 작은 실험들을 모아 둔 공간입니다.</p>
+        </div>
+        <div class="split-right panel">
+          <ul class="pill-list" id="archiveList"></ul>
+        </div>
+      </div>
+      <div class="split-row">
+        <div class="split-left">
+          <p class="item-tag">Break the piñata again</p>
+          <hr class="rule">
+          <p class="item-desc">처음 들어올 때 깼던 피냐타를 다시 깨 볼 수 있어요.</p>
+        </div>
+        <div class="split-right panel">
+          <div class="panel-pinata" aria-hidden="true">🪅</div>
+          <button class="pill" id="replayBtn">다시 깨기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. ABOUT -->
+    <section class="page split-page" id="page-about" hidden>
+      <!-- 한 화면에서 끝: 왼쪽에 소개, 연락처, 이력서 다운로드 / 오른쪽에 키워드 -->
+      <div class="split-row split-title about-row">
+        <div class="split-left">
+          <h1 class="big">About</h1>
+          <div class="about-block">
+            <p class="item-tag">Contact</p>
+            <hr class="rule">
+            <ul class="contact item-desc">
+              <li>Email <a href="mailto:audrey.x718@gmail.com">audrey.x718@gmail.com</a></li>
+              <li>LinkedIn <span class="muted">(추가 예정)</span></li>
+              <li>Are.na <a href="https://www.are.na/gyeongmi-h" target="_blank" rel="noopener">are.na/gyeongmi-h</a></li>
+            </ul>
+            <button class="cv-btn" id="cvBtn" type="button">Download CV</button>
+          </div>
+        </div>
+        <!-- 오른쪽: 나를 설명하는 문장, 글줄마다 라벨지처럼 배경 -->
+        <div class="split-right panel about-panel">
+          <p class="about-label"><span>I'm Heo Gyeongmi,</span><br><span>a designer who digs into</span><br><span>the “why” behind what looks good.</span><br><span>Crossing cultures and disciplines,</span><br><span>I read each brand's own color first</span><br><span>and carefully shape experiences</span><br><span>that feel true to it.</span></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 공통: 오른쪽 위 홈 버튼 = 토끼 실루엣. 마우스를 올리거나 스크롤하면 제자리에서 깡총깡총 뜀 -->
+  <a href="#home" class="home-badge bunny-badge" id="homeBadge" aria-label="Home">
+    <!-- 토끼 실루엣 (벡터). 색은 컬러 모드에 맞춰 JS가 고름 -->
+    <svg class="bunny" viewBox="0 0 331 336" aria-hidden="true"><path d="M287.0 7.5Q292 5 296.5 5.5Q301 6 305.0 9.5Q309 13 311.5 18.0Q314 23 315.5 29.5Q317 36 317.0 47.0Q317 58 315.0 68.0Q313 78 309.5 88.0Q306 98 299.5 111.5Q293 125 292.5 129.5Q292 134 300.0 140.5Q308 147 313.0 154.0Q318 161 321.5 171.5Q325 182 325.0 190.0Q325 198 320.5 207.5Q316 217 311.0 221.5Q306 226 297.0 230.0Q288 234 278.5 235.0Q269 236 267.0 237.0Q265 238 264.5 248.0Q264 258 262.0 265.0Q260 272 255.0 280.5Q250 289 242.0 296.5Q234 304 234.5 310.0Q235 316 233.0 320.0Q231 324 225.5 327.0Q220 330 211.5 330.0Q203 330 198.5 328.5Q194 327 189.5 321.0Q185 315 155.5 315.0Q126 315 124.5 315.5Q123 316 120.5 320.0Q118 324 114.5 326.5Q111 329 98.0 329.0Q85 329 81.5 327.0Q78 325 74.5 317.5Q71 310 67.0 308.5Q63 307 56.0 301.5Q49 296 45.0 290.0Q41 284 38.5 275.0Q36 266 34.5 262.5Q33 259 29.0 258.5Q25 258 21.0 256.0Q17 254 13.5 250.5Q10 247 8.5 244.0Q7 241 6.0 233.5Q5 226 8.0 219.0Q11 212 14.5 209.0Q18 206 24.0 204.0Q30 202 39.5 204.5Q49 207 61.5 194.0Q74 181 85.5 174.5Q97 168 104.0 165.5Q111 163 121.0 161.0Q131 159 150.5 159.0Q170 159 182.5 162.0Q195 165 199.0 164.5Q203 164 209.0 155.0Q215 146 215.5 142.5Q216 139 206.0 125.0Q196 111 190.5 100.5Q185 90 181.5 76.0Q178 62 178.5 55.0Q179 48 180.5 44.0Q182 40 186.0 36.5Q190 33 195.0 33.0Q200 33 208.0 37.5Q216 42 226.5 53.5Q237 65 243.0 76.0Q249 87 251.5 95.0Q254 103 255.5 104.5Q257 106 257.0 86.5Q257 67 260.5 52.5Q264 38 270.5 26.5Q277 15 279.5 12.5Q282 10 287.0 7.5Z"/></svg>
+  </a>
+
+  <script src="app.js"></script>
+</body>
+</html>

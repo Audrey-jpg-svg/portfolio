@@ -1,0 +1,685 @@
+/* =========================================================
+   HEO GYEONGMI portfolio, v1 skeleton (flow chart only)
+   주요 값은 아래 CONFIG, DOMAINS, WORKS에서 수정
+   ========================================================= */
+
+const CONFIG = {
+  hitsToBreak: 3,        // 피냐타가 깨지는 클릭 수
+  dropRadius: 170,       // 가운데 문구에서 이 거리 안에 놓으면 열림
+  driftSpeed: 0.25,      // 떠다니는 속도
+  repel: 0,             // 마우스를 피하지 않음 (0 = 끔)
+  size: { main: 116, sub: 84, archive: 70 },
+  storageKey: 'pinataBroken',
+  pieceFlight: 750,       // 부스러기가 자리까지 날아가는 시간 (ms)
+  pieceSize: 26,          // 홈 동그라미가 될 부스러기 크기 (px)
+  growTime: 1600,         // 내려앉은 뒤 원래 크기까지 커지는 시간 (ms)
+  pieceStart: 8,          // 터지는 순간 조각 크기 (px)
+  cvUrl: '',              // 이력서 PDF 경로 (예: 'cv.pdf'). 비어 있으면 Coming soon
+  safariReloadSync: false, // Safari 탭 막대 색 맞추려고 색 바꿀 때 자동 새로고침 (지금은 끔)
+  badgeTurnPx: 1600,     // 홈 버튼: 이만큼 스크롤하면 한 바퀴 (작을수록 빨리 돎)
+};
+
+// 피냐타 조각 → 홈 동그라미까지 하나로 이어지는 크기 곡선
+// t: 조각이 날아가기 시작한 뒤 지난 시간(ms). 처음과 끝은 천천히, 가운데는 부드럽게 커짐
+function growPx(t, full) {
+  const T = CONFIG.pieceFlight + CONFIG.growTime, x = Math.min(1, Math.max(0, t / T));
+  const e = 0.5 - 0.5 * Math.cos(Math.PI * x);
+  return CONFIG.pieceStart + (full - CONFIG.pieceStart) * e;
+}
+
+// 컬러 모드 5개 (기본: pink). 셔플하면 다른 모드로 바뀜
+const THEMES = {
+  pink:   { name: 'Pink journal',  paper: '#FFD4E7', stone: '#2C5E60', ink: '#2C5E60', body: '#2C5E60', point: '#E0457E', pointText: '#FFFFFF', onPanel: '#FFD4E7' },
+  salmon: { name: 'Salmon olive',  paper: '#F7A58F', stone: '#6B7144', ink: '#4A1F3D', body: '#4A1F3D', point: '#4A1F3D', pointText: '#F7A58F', onPanel: '#F7A58F' },
+  butter: { name: 'Butter garden', paper: '#1F6B2A', stone: '#F6ECB2', ink: '#F6ECB2', body: '#F6ECB2', point: '#E6391C', pointText: '#FFFFFF', onPanel: '#1F6B2A' }, // 초록 바탕, 버터 글자, 패널도 버터 (홈에서 보이는 색만 사용)
+  motto:  { name: 'Motto purple',  paper: '#7563D8', stone: '#FBD3E4', ink: '#F4D0B5', body: '#F6E4D6', point: '#7563D8', pointText: '#3B2A7A', onPanel: '#7563D8' }, // 글자: 연어색에 베이지를 섞어 눈부심 줄임
+  mint:   { name: 'Mint choco',    paper: '#8EF2EC', stone: '#F5CBA4', ink: '#4B2B26', body: '#4B2B26', point: '#4B2B26', pointText: '#F5CBA4', onPanel: '#4B2B26' },
+};
+const DEFAULT_THEME = 'pink';
+
+// 컬러 칩: 해당 모드 조각만 그 모드 바탕색, 나머지는 글자색
+function drawChip(key) {
+  const chip = document.getElementById('shuffleBtn');
+  if (!chip) return;
+  const keys = Object.keys(THEMES), step = 100 / keys.length;
+  const ink = THEMES[document.documentElement.dataset.theme || DEFAULT_THEME].ink; // 나머지 조각은 지금 글자색으로 (흰색은 너무 튀어서)
+  const stops = keys.map((k, i) => `${k === key ? THEMES[k].paper : ink} ${i * step}% ${(i + 1) * step}%`);
+  chip.style.background = `conic-gradient(${stops.join(', ')})`;
+}
+// 색 조각이 시계 방향으로 한 칸씩 옮겨가며 새 모드 자리에 멈춤
+function moveChip(fromKey, toKey) {
+  const keys = Object.keys(THEMES);
+  let i = keys.indexOf(fromKey);
+  const end = keys.indexOf(toKey);
+  drawChip(fromKey);
+  const timer = setInterval(() => {
+    i = (i + 1) % keys.length;
+    drawChip(keys[i]);
+    if (i === end) clearInterval(timer);
+  }, 90);
+}
+
+const Theme = {
+  current: DEFAULT_THEME,
+  init() {
+    let saved = null;
+    try { saved = localStorage.getItem('colorTheme'); } catch (e) {}
+    this.apply(THEMES[saved] ? saved : DEFAULT_THEME);
+  },
+  apply(key) {
+    const t = THEMES[key], s = document.documentElement.style;
+    s.setProperty('--paper', t.paper); s.setProperty('--stone', t.stone);
+    s.setProperty('--ink', t.ink); s.setProperty('--body', t.body);
+    s.setProperty('--point', t.point); s.setProperty('--point-text', t.pointText);
+    s.setProperty('--on-panel', t.onPanel);
+    document.documentElement.dataset.theme = key;
+    // 브라우저 위쪽(Safari 탭 막대) 색도 새로고침 없이 같이 바뀌게
+    const meta = document.getElementById('themeColor');
+    if (meta) meta.setAttribute('content', t.paper);
+    // 컬러 칩: 지금 모드 조각만 진하게, 나머지는 흐리게 (칩 바닥은 글자색이라 지금 조각이 바탕에 묻히지 않음)
+    drawChip(key);
+    this.current = key;
+    try { localStorage.setItem('colorTheme', key); } catch (e) {}
+    if (typeof Badge !== 'undefined') setTimeout(() => Badge.tone(), 450); // 색 전환이 끝난 뒤 토끼 색 다시 고름
+  },
+  // 컬러 칩 조각 순서대로 다음 모드로 (마지막 다음은 처음으로)
+  shuffle() {
+    const keys = Object.keys(THEMES);
+    this.apply(keys[(keys.indexOf(this.current) + 1) % keys.length]);
+    return this.current;
+  },
+};
+
+// Safari(맥)는 탭 막대 색을 페이지를 불러올 때만 읽어서,
+// 색을 바꾼 뒤 위치를 기억해 두고 살짝 새로고침해 위쪽까지 같은 색으로 맞춤
+const IS_SAFARI = /Safari/.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox/.test(navigator.userAgent);
+function syncBrowserBar(opts = {}) {
+  if (!CONFIG.safariReloadSync || !IS_SAFARI) return false; // 자동 새로고침 꺼 둠 (CONFIG에서 켤 수 있음)
+  try {
+    sessionStorage.setItem('restoreScroll', String(scrollY));
+    if (opts.burst) sessionStorage.setItem('burstOnLoad', '1');
+  } catch (e) {}
+  setTimeout(() => location.reload(), opts.delay ?? 450); // 색이 바뀌는 0.4초를 보여준 뒤
+  return true;
+}
+
+// 영역별 대표색 (임시)
+const DOMAINS = {
+  BX:          { label: 'BX',          color: '#E8348A' },
+  UXUI:        { label: 'UX/UI',       color: '#6B8EF7' },
+  Product:     { label: 'Product',     color: '#F7CE6E' },
+  Graphic:     { label: 'Graphic',     color: '#C8F56E' },
+  Interactive: { label: 'Interactive', color: '#C266F0' },
+};
+
+// domains: [안쪽(주), 테두리, 가운데 점]
+const WORKS = [
+  { id: 'jongno',   title: '종로구 New BI merch design', domains: ['BX', 'Product', 'Graphic'],        tier: 'main' },
+  { id: 'tinyworld',title: 'Tiny World',                 domains: ['Interactive', 'UXUI', 'Graphic'],   tier: 'main' },
+  { id: 'sweeten',  title: 'sweeten your desk',          domains: ['Product', 'BX'],                    tier: 'main' },
+  { id: 'hombi',    title: 'Hombi',                      domains: ['UXUI', 'BX'],                       tier: 'main' },
+  { id: 'wildwild', title: 'WILDWILD 5th Anniversary',   domains: ['Graphic', 'BX'],                    tier: 'sub' },
+  { id: 'typetool', title: 'Type Tool',                  domains: ['Interactive', 'Graphic'],           tier: 'sub' },
+  { id: 'reflo',    title: 're:flo',                     domains: ['UXUI'],                             tier: 'sub' },
+  { id: 'memes',    title: 'I LOVE MEMEs!',              domains: ['Graphic'],                          tier: 'sub' },
+  { id: 'vibe',     title: '바이브 코딩 실습',             domains: ['Interactive'],                      tier: 'archive' },
+];
+
+const ARCHIVE = ['morph lines', 'nature lines', 'network map', 'morph logos', 'sliding puzzle', 'cheese cups', 'window maker'];
+
+/* ---------- 공통 유틸 ---------- */
+const $ = (s) => document.querySelector(s);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+};
+
+// 영역 수에 따라 동그라미 만들기 (1개: 채움, 2개: +테두리, 3개: +가운데 점)
+function makeCircle(work, size) {
+  const [main, ring, dot] = work.domains.map((d) => DOMAINS[d].color);
+  const el = document.createElement('div');
+  el.className = 'bubble';
+  el.style.width = el.style.height = size + 'px';
+  el.style.background = ring || main;
+  const core = document.createElement('div');
+  core.className = 'core';
+  const coreSize = ring ? size * 0.78 : size;
+  core.style.width = core.style.height = coreSize + 'px';
+  core.style.background = main;
+  if (dot) {
+    const d = document.createElement('div');
+    d.className = 'dot';
+    d.style.width = d.style.height = size * 0.22 + 'px';
+    d.style.background = dot;
+    core.appendChild(d);
+  }
+  el.appendChild(core);
+  return el;
+}
+
+function chip(key, onClick) {
+  const b = document.createElement('button');
+  b.className = 'chip';
+  if (key === 'all') b.textContent = 'All';
+  else b.innerHTML = `<i style="background:${DOMAINS[key].color}"></i>${DOMAINS[key].label}`;
+  b.dataset.key = key;
+  b.addEventListener('click', () => onClick(key));
+  return b;
+}
+
+/* ---------- 라우팅 ---------- */
+const pages = ['home', 'work', 'project', 'playground', 'about'];
+let currentPage = null, cameFrom = null; // 프로젝트에 들어오기 전 페이지 (뒤로 가기용)
+function route() {
+  const hash = location.hash.slice(1) || 'home';
+  const [name, param] = hash.split('/');
+  const target = pages.includes(name) ? name : 'home';
+  if (target === 'project' && currentPage !== 'project') cameFrom = currentPage;
+  currentPage = target;
+  pages.forEach((p) => ($('#page-' + p).hidden = p !== target));
+  document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === target || (target === 'project' && a.dataset.nav === 'work')));
+  if (target === 'home') Home.start(); else Home.stop();
+  if (target === 'work') { if (param) Work.filter = 'all'; Work.render(); } // 홈에서 끌어온 작업이 목록에 꼭 보이게
+  if (target === 'project') Project.render(param);
+  document.body.classList.toggle('on-home', target === 'home');
+  document.body.dataset.page = target;
+  window.scrollTo(0, 0);
+  // 홈에서 드래그해 들어오면 Work 목록의 그 작업 위치로 바로 이동
+  if (target === 'work' && param) {
+    const row = document.getElementById('work-' + param);
+    if (row) row.scrollIntoView({ block: 'start' });
+  }
+  Badge.update();
+  setTimeout(() => Badge.tone(), 60); // 페이지가 바뀌면 토끼 색 다시 고름
+}
+window.addEventListener('hashchange', route);
+
+/* ---------- 1. HOME: 떠다니는 동그라미 ---------- */
+const Home = {
+  bubbles: [], running: false, filter: null, mouse: { x: -999, y: -999 }, burst: false,
+
+  init() {
+    const stage = $('#stage');
+    WORKS.forEach((w) => {
+      const size = CONFIG.size[w.tier];
+      const el = makeCircle(w, size);
+      if (w.tier === 'archive') el.classList.add('archive');
+      const label = document.createElement('span');
+      label.className = 'label';
+      label.textContent = w.title;
+      el.appendChild(label);
+      stage.appendChild(el);
+      const b = { w, el, base: size, size, x: 0, y: 0, vx: 0, vy: 0, drag: false };
+      this.bubbles.push(b);
+      this.bindDrag(b);
+    });
+    stage.addEventListener('pointermove', (e) => { const r = stage.getBoundingClientRect(); this.mouse = { x: e.clientX - r.left, y: e.clientY - r.top }; });
+    stage.addEventListener('pointerleave', () => (this.mouse = { x: -999, y: -999 }));
+
+    const legend = $('#homeLegend');
+    Object.keys(DOMAINS).forEach((k) => legend.appendChild(chip(k, (key) => this.setFilter(key))));
+  },
+
+  scatter() {
+    const { width, height } = $('#stage').getBoundingClientRect();
+    this.bubbles.forEach((b) => {
+      b.x = Math.random() * (width - b.size);
+      b.y = Math.random() * (height - b.size - 60);
+      const a = Math.random() * Math.PI * 2;
+      b.vx = Math.cos(a) * CONFIG.driftSpeed;
+      b.vy = Math.sin(a) * CONFIG.driftSpeed;
+    });
+  },
+
+  // 피냐타가 깨진 직후: 가운데에서 튀어나오게
+  // 피냐타가 깨진 자리(화면 좌표)에서 동그라미가 튀어나오게. 없으면 가운데
+  burstFromCenter(origin) {
+    const r = $('#stage').getBoundingClientRect();
+    const ox = origin ? origin.x - r.left : r.width / 2;
+    const oy = origin ? origin.y - r.top : r.height / 2;
+    this.bubbles.forEach((b, i) => {
+      b.x = ox - b.size / 2; b.y = oy - b.size / 2;
+      const a = Math.random() * Math.PI * 2, s = 9 + Math.random() * 7;
+      b.vx = Math.cos(a) * s; b.vy = Math.sin(a) * s;
+      // 부스러기만 한 크기에서 시작해 퍼져 나가며 천천히 원래 크기까지 커지기 (tick에서 처리)
+      b.grow = { start: performance.now() + i * 30, from: 0.15, dur: 1600 + Math.random() * 400 };
+    });
+  },
+
+  // 피냐타 부스러기 중 작업별 조각이 내려앉은 자리에서, 같은 크기로 이어받아 커지기
+  planTargets() {
+    // 다 커졌을 때의 실제 크기로 서로 겹치지 않는 자리를 미리 골라 둠 (나중에 밀려나지 않게)
+    // 홈이 아직 숨겨져 있으면(다른 페이지에서 다시 깨기) 크기가 0이므로, 창 크기로 홈 영역을 계산
+    let r = $('#stage').getBoundingClientRect();
+    if (r.width < 10 || r.height < 10) {
+      const navH = $('.nav').getBoundingClientRect().height || 56;
+      r = { left: 0, top: navH, width: innerWidth, height: innerHeight - navH };
+    }
+    const k = Math.max(0.5, Math.min(1, Math.min(r.width, r.height) / 760));
+    const pts = [];
+    WORKS.forEach((w) => {
+      const rad = (CONFIG.size[w.tier] * k) / 2;
+      let best = null, bestGap = -Infinity;
+      for (let t = 0; t < 300; t++) {
+        const p = { x: r.left + rad + 10 + Math.random() * (r.width - 2 * rad - 20),
+                    y: r.top + rad + 10 + Math.random() * (r.height - 2 * rad - 80), rad };
+        const gap = Math.min(Infinity, ...pts.map((q) => Math.hypot(q.x - p.x, q.y - p.y) - q.rad - p.rad));
+        if (gap > bestGap) { best = p; bestGap = gap; }
+        if (gap > 24) break; // 충분히 떨어진 자리
+      }
+      pts.push(best);
+    });
+    return pts;
+  },
+  burstFromPieces(targets) {
+    const r = $('#stage').getBoundingClientRect();
+    const wait = Math.max(0, (targets.arrive || performance.now()) - performance.now());
+    this.bubbles.forEach((b, i) => {
+      const t = targets[i];
+      b.x = t.x - r.left - b.size / 2; b.y = t.y - r.top - b.size / 2;
+      b.vx = 0; b.vy = 0; b.hold = performance.now() + wait + CONFIG.growTime; // 다 커질 때까지 제자리
+      // 조각이 날아오는 동안은 숨겨 두고, 도착하는 순간 조각과 같은 크기로 나타나 천천히 원래 크기까지 (tick에서 처리)
+      b.grow = { start: performance.now() + wait, curve: true }; // 조각이 내려앉은 크기에서 같은 곡선으로 이어서 커짐
+    });
+  },
+
+  setFilter(key) {
+    this.filter = this.filter === key ? null : key;
+    document.querySelectorAll('#homeLegend .chip').forEach((c) => c.classList.toggle('on', c.dataset.key === this.filter));
+    this.bubbles.forEach((b) => b.el.classList.toggle('dim', !!this.filter && !b.w.domains.includes(this.filter)));
+  },
+
+  bindDrag(b) {
+    let sx, sy, moved, lastX, lastY;
+    b.el.addEventListener('pointerdown', (e) => {
+      b.el.setPointerCapture(e.pointerId);
+      b.drag = true; moved = false; sx = lastX = e.clientX; sy = lastY = e.clientY;
+      b.el.classList.add('dragging');
+    });
+    b.el.addEventListener('pointermove', (e) => {
+      if (!b.drag) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      b.x += dx; b.y += dy; b.vx = dx * 0.3; b.vy = dy * 0.3;
+      lastX = e.clientX; lastY = e.clientY;
+      if (Math.hypot(e.clientX - sx, e.clientY - sy) > 5) moved = true;
+      $('#dropText').classList.toggle('ready', this.nearCenter(b));
+    });
+    const end = () => {
+      if (!b.drag) return;
+      b.drag = false; b.el.classList.remove('dragging');
+      $('#dropText').classList.remove('ready');
+      if (!moved || this.nearCenter(b)) {
+        // 돌아왔을 때 가운데 문구를 가리지 않게, 이 동그라미는 바깥으로 튕겨 나가도록
+        const a = Math.random() * Math.PI * 2;
+        b.vx = Math.cos(a) * 9; b.vy = Math.sin(a) * 9;
+        location.hash = 'work/' + b.w.id; // 클릭 또는 가운데에 놓기: Work의 그 작업으로
+      }
+    };
+    b.el.addEventListener('pointerup', end);
+    b.el.addEventListener('pointercancel', end);
+  },
+
+  nearCenter(b) {
+    const { width, height } = $('#stage').getBoundingClientRect();
+    return Math.hypot(b.x + b.size / 2 - width / 2, b.y + b.size / 2 - height / 2) < CONFIG.dropRadius;
+  },
+
+  tick() {
+    if (!this.running) return;
+    const { width, height } = $('#stage').getBoundingClientRect();
+    const t = performance.now() / 1000;
+    // 화면이 작으면 동그라미도 작게
+    const k = Math.max(0.5, Math.min(1, Math.min(width, height) / 760));
+    this.bubbles.forEach((b) => (b.size = b.base * k));
+    this.bubbles.forEach((b, i) => {
+      if (b.hold && performance.now() >= b.hold) { // 조각이 도착했으면 이제부터 떠다니기
+        b.hold = 0; const a = Math.random() * Math.PI * 2;
+        b.vx = Math.cos(a) * CONFIG.driftSpeed; b.vy = Math.sin(a) * CONFIG.driftSpeed;
+      }
+      if (!b.drag && !b.hold) {
+        // 마우스 피하기
+        const cx = b.x + b.size / 2, cy = b.y + b.size / 2;
+        const d = Math.hypot(cx - this.mouse.x, cy - this.mouse.y);
+        if (d < CONFIG.repel && d > 0) { b.vx += (cx - this.mouse.x) / d * 0.15; b.vy += (cy - this.mouse.y) / d * 0.15; }
+        // 빠르면 천천히 줄이고, 너무 느리면 다시 떠다니게
+        const sp = Math.hypot(b.vx, b.vy);
+        if (sp > CONFIG.driftSpeed) { b.vx *= 0.97; b.vy *= 0.97; }
+        else if (sp < CONFIG.driftSpeed * 0.5) { b.vx += (Math.random() - 0.5) * 0.05; b.vy += (Math.random() - 0.5) * 0.05; }
+        b.x += b.vx; b.y += b.vy;
+        // 벽에 닿으면 튕기기
+        const maxY = height - b.size - 60;
+        if (b.x < 0) { b.x = 0; b.vx = Math.abs(b.vx); }
+        if (b.x > width - b.size) { b.x = width - b.size; b.vx = -Math.abs(b.vx); }
+        if (b.y < 0) { b.y = 0; b.vy = Math.abs(b.vy); }
+        if (b.y > maxY) { b.y = maxY; b.vy = -Math.abs(b.vy); }
+      }
+    });
+    this.separate();
+    this.bubbles.forEach((b, i) => {
+      const bob = b.drag ? 0 : Math.sin(t * 1.2 + i) * 4; // 둥둥
+      // 가운데 기준으로 크기를 바꾸므로 그만큼 위치를 보정 (커질 때 중심이 움직이지 않게)
+      // 커지는 중이면 g(0~1)를 곱함. 위치는 그대로, 크기만 가운데 기준으로 바뀜
+      let g = 1, hidden = false;
+      if (b.grow && b.grow.curve) {
+        const el = performance.now() - b.grow.start;
+        if (el < 0) { hidden = true; g = growPx(CONFIG.pieceFlight, b.size) / b.size; }
+        else if (el < CONFIG.growTime) g = growPx(CONFIG.pieceFlight + el, b.size) / b.size;
+        else b.grow = null;
+      } else if (b.grow) {
+        const p = (performance.now() - b.grow.start) / b.grow.dur;
+        if (p < 0) { g = b.grow.from; hidden = true; }
+        else if (p < 1) { const e = 1 - Math.pow(1 - p, 3); g = b.grow.from + (1 - b.grow.from) * e; }
+        else b.grow = null;
+      }
+      b.el.style.opacity = hidden ? '0' : '';
+      const s = k * g, off = (b.base * (1 - k)) / 2; // 중심은 k로만 맞춤: 커지는 동안 중심이 그대로
+      b.el.style.transform = `translate(${b.x - off}px, ${b.y - off + bob}px) scale(${s})`;
+    });
+    requestAnimationFrame(() => this.tick());
+  },
+
+  // 동그라미끼리 겹치면 살짝 밀어내기
+  separate() {
+    const bs = this.bubbles;
+    for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
+      const a = bs[i], b = bs[j];
+      if (a.hold || b.hold) continue;
+      const dx = (b.x + b.size / 2) - (a.x + a.size / 2), dy = (b.y + b.size / 2) - (a.y + a.size / 2);
+      const d = Math.hypot(dx, dy) || 0.01, min = (a.size + b.size) / 2 + 6;
+      if (d >= min) continue;
+      const nx = dx / d, ny = dy / d, push = Math.min((min - d) / 2, 0.6); // 겹쳐도 천천히 밀어냄
+      if (!a.drag) { a.x -= nx * push; a.y -= ny * push; a.vx -= nx * 0.05; a.vy -= ny * 0.05; }
+      if (!b.drag) { b.x += nx * push; b.y += ny * push; b.vx += nx * 0.05; b.vy += ny * 0.05; }
+    }
+  },
+
+  start() {
+    if (!this.scattered) { this.scatter(); this.scattered = true; } // 홈이 처음 보일 때 배치
+    if (this.burst) {
+      if (this.burstTargets) this.burstFromPieces(this.burstTargets); else this.burstFromCenter(this.burstOrigin);
+      this.burst = false; this.burstOrigin = null; this.burstTargets = null;
+    }
+    if (this.running) return;
+    this.running = true; this.tick();
+  },
+  stop() { this.running = false; },
+};
+
+/* ---------- 2. WORK: 카테고리 필터 + 프로젝트 리스트 ---------- */
+const Work = {
+  filter: 'all',
+  init() {
+    const f = $('#workFilters');
+    ['all', ...Object.keys(DOMAINS)].forEach((k) => f.appendChild(chip(k, (key) => { this.filter = key; this.render(); })));
+  },
+  render() {
+    document.querySelectorAll('#workFilters .chip').forEach((c) => c.classList.toggle('on', c.dataset.key === this.filter));
+    const list = $('#workList');
+    list.innerHTML = '';
+    // 작업 하나 = 한 줄 (왼쪽 글, 오른쪽 주 영역 색 패널)
+    WORKS.filter((w) => this.filter === 'all' || w.domains.includes(this.filter)).forEach((w) => {
+      const row = document.createElement('div');
+      row.className = 'split-row work-row';
+      row.id = 'work-' + w.id;
+      row.innerHTML = `
+        <div class="split-left">
+          <div class="title-line"><h2 class="item-title">${w.title}</h2></div>
+          <hr class="rule">
+          <p class="item-desc">${DESC[w.id] || '<span class="muted">설명 준비 중</span>'}</p>
+          <p class="domain-tags small-tags">${w.domains.map((d) => `<span><i style="background:${DOMAINS[d].color}"></i>${DOMAINS[d].label}</span>`).join('')}</p>
+        </div>
+        <a class="split-right panel" href="#project/${w.id}" ></a>`;
+      // 제목 옆: 제목 높이만 한 영역 동그라미
+      row.querySelector('.title-line').appendChild(makeCircle(w, 30));
+      const panel = row.querySelector('.split-right');
+      panel.appendChild(makeCircle(w, 220));
+      panel.insertAdjacentHTML('beforeend', '<span class="pill more-link">More</span>');
+      list.appendChild(row);
+    });
+  },
+  // 첫 줄 오른쪽: 모든 작업 동그라미 모음
+  fillTitlePanel() {
+    const p = $('#workTitlePanel');
+    WORKS.forEach((w) => p.appendChild(makeCircle(w, w.tier === 'main' ? 96 : 68)));
+  },
+};
+
+// 작업 한 줄 설명 (상세 내용은 v2에서)
+const DESC = {
+  jongno: '종로구의 4개 키워드를 명소와 연결해 키링과 파우치로 만든 웰컴키트.',
+  tinyworld: '생년월일로 오행과 띠를 읽어 나만의 만다라를 만드는 그래픽 툴.',
+  sweeten: '젤리에서 출발해 실제로 쓸 수 있게 만든 데스크테리어 시리즈.',
+};
+
+/* ---------- 공통: 오른쪽 위 홈 버튼 (스크롤 = 한 바퀴) ---------- */
+const Badge = {
+  timer: null,
+  init() {
+    // 스크롤하는 동안 말이 달리고, 멈추고 0.25초 뒤에 멈춤
+    window.addEventListener('scroll', () => { this.update(); this.toneSoon(); }, { passive: true });
+    window.addEventListener('resize', () => this.toneSoon());
+  },
+  // 토끼 뒤에 깔린 색을 보고, 그 색과 가장 잘 구분되는 컬러 모드 색으로 토끼를 칠함
+  toneSoon() {
+    if (this.raf) return;
+    this.raf = requestAnimationFrame(() => { this.raf = null; this.tone(); });
+  },
+  tone() {
+    const b = document.getElementById('homeBadge');
+    if (!b) return;
+    const r = b.getBoundingClientRect();
+    if (!r.width) return;
+    const rgb = (c) => { const m = c.match(/[\d.]+/g); return m ? m.map(Number) : [0, 0, 0, 0]; };
+    let bg = null;
+    for (const el of document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)) {
+      if (b.contains(el)) continue;
+      const c = rgb(getComputedStyle(el).backgroundColor);
+      if (c.length < 4 || c[3] > 0.5) { bg = c; break; }
+    }
+    if (!bg) bg = rgb(getComputedStyle(document.body).backgroundColor);
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const contrast = (a, c) => { const x = lum(a), y = lum(c); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const cs = getComputedStyle(document.documentElement);
+    const hex = (h) => { h = h.trim().replace('#', ''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+    let best = null, bestC = 0;
+    for (const v of ['--paper', '--ink', '--stone', '--point']) {
+      const val = cs.getPropertyValue(v).trim();
+      if (!/^#[0-9a-f]{6}$/i.test(val)) continue;
+      const c = contrast(hex(val), bg);
+      if (c > bestC) { bestC = c; best = val; }
+    }
+    if (best) b.style.setProperty('--bunny', best);
+  },
+  update() {
+    if (scrollY <= 0) return;
+    const b = document.getElementById('homeBadge');
+    b.classList.add('running');
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => b.classList.remove('running'), 250);
+  },
+};
+
+/* ---------- 3. PROJECT: 뼈대만 ---------- */
+const Project = {
+  render(id) {
+    // 뒤로: 홈에서 드래그해 들어왔으면 떠다니는 홈으로, 아니면 Work로
+    const back = $('#projectBack');
+    const fromHome = cameFrom === 'home';
+    back.textContent = fromHome ? '← Home' : '← Work';
+    back.onclick = (e) => {
+      if (cameFrom) { e.preventDefault(); history.back(); } // 브라우저 뒤로 가기와 같은 동작
+    };
+    back.href = fromHome ? '#home' : '#work';
+    const i = Math.max(0, WORKS.findIndex((w) => w.id === id));
+    const w = WORKS[i];
+    $('#projectTitle').textContent = w.title;
+    $('#projectDomains').textContent = w.domains.map((d) => DOMAINS[d].label).join(', ');
+    const holder = $('#projectDot');
+    holder.innerHTML = '';
+    const c = makeCircle(w, 72); c.style.position = 'static'; c.style.cursor = 'default';
+    holder.appendChild(c);
+    $('#projectNext').href = '#project/' + WORKS[(i + 1) % WORKS.length].id;
+  },
+};
+
+/* ---------- 0. INTRO: 피냐타 ---------- */
+const Intro = {
+  hits: 0,
+  replay: false, // Playground에서 다시 깬 경우
+  show(replay = false) {
+    this.hits = 0;
+    this.replay = replay;
+    $('#stickCursor').classList.remove('gone', 'swing');
+    // 피냐타는 항상 기본 컬러(Pink journal)에서, 깨지면 같은 바탕의 홈으로 이어지게
+    this.changedTheme = Theme.current !== DEFAULT_THEME;
+    Theme.apply(DEFAULT_THEME);
+    const intro = $('#intro'), p = $('#pinata');
+    p.className = 'pinata-wrap';
+    $('#confetti').innerHTML = '';
+    intro.hidden = false; intro.classList.remove('fade');
+    $('#introHint').textContent = `피냐타를 ${CONFIG.hitsToBreak}번 쳐 보세요`;
+  },
+  hit() {
+    const p = $('#pinata');
+    this.hits++;
+    p.classList.remove('shake', 'swing'); void p.offsetWidth; p.classList.add('shake', 'swing');
+    const sc = $('#stickCursor'); sc.classList.remove('swing'); void sc.offsetWidth; sc.classList.add('swing'); // 막대기가 휘두르고 피냐타가 흔들림
+    p.classList.add('crack-' + Math.min(this.hits, 2));
+    const left = CONFIG.hitsToBreak - this.hits;
+    $('#introHint').textContent = left > 0 ? `${left}번 더!` : '';
+    if (left <= 0) {
+      // 깨진 자리 = 동그라미들이 튀어나올 자리
+      const pr = p.querySelector('.pinata').getBoundingClientRect();
+      const origin = { x: pr.left + pr.width / 2, y: pr.top + pr.height / 2 };
+      p.classList.add('pop');           // 피냐타가 크게 부풀었다 터짐
+      $('#stickCursor').classList.add('gone'); // 터지면 막대기 커서도 사라짐
+      const targets = Home.planTargets(); // 작업 동그라미가 자리 잡을 곳
+      targets.arrive = performance.now() + CONFIG.pieceFlight; // 조각이 도착하는 시각
+      this.confetti(origin, targets);   // 작업별 조각은 그 자리로, 나머지는 흩어지며 사라짐
+      if (this.replay && this.changedTheme) {
+        // 다른 모드에서 다시 깨러 왔으면 Safari 탭 막대도 기본 컬러로 맞춤
+        store.set(CONFIG.storageKey, '1');
+        if (location.hash !== '#home') history.replaceState(null, '', '#home');
+        try { sessionStorage.setItem('burstOrigin', JSON.stringify(origin)); } catch (e) {}
+        if (syncBrowserBar({ burst: true, delay: 500 })) return; // Safari: 새로고침 뒤 같은 자리에서 튀어나옴
+      }
+      setTimeout(() => this.finish(true, origin, targets), 180);
+    }
+  },
+  finish(burst, origin, targets) {
+    store.set(CONFIG.storageKey, '1');
+    Home.burst = burst;
+    Home.burstOrigin = origin || null;
+    Home.burstTargets = targets || null;
+    location.hash = 'home';
+    route();
+    const intro = $('#intro');
+    intro.classList.add('clear');   // 바탕만 먼저 투명하게: 뒤에서 홈이 드러나고 조각은 계속 날아감
+    setTimeout(() => intro.classList.add('fade'), 900); // 종이 조각이 다 날아간 뒤
+    setTimeout(() => { intro.hidden = true; intro.classList.remove('clear', 'fade'); $('#confetti').innerHTML = ''; }, 1400);
+  },
+  // 부스러기 = 작업물 동그라미와 똑같은 모양 (작게)
+  confetti(o, targets) {
+    const box = $('#confetti');
+    for (let i = 0; i < 30; i++) {
+      const w = WORKS[i % WORKS.length];
+      const key = targets && i < WORKS.length; // 작업마다 하나씩: 홈 동그라미가 될 조각
+      const size = key ? CONFIG.pieceSize : 12 + Math.random() * 12;
+      if (key) {
+        const el = makeCircle(w, size);
+        el.className = 'piece';
+        el.style.left = o.x + 'px'; el.style.top = o.y + 'px';
+        box.appendChild(el);
+        const t = targets[i];
+        // 위치는 처음에 빠르게 날아가다 천천히 내려앉고, 크기는 홈 동그라미와 같은 곡선으로 계속 커짐
+        const frames = [];
+        for (let n = 0; n <= 14; n++) {
+          const u = n / 14, pe = 1 - Math.pow(1 - u, 3);
+          const sc = growPx(u * CONFIG.pieceFlight, t.rad * 2) / size;
+          frames.push({ offset: u, transform: `translate(calc(-50% + ${(t.x - o.x) * pe}px), calc(-50% + ${(t.y - o.y) * pe}px)) scale(${sc})` });
+        }
+        el.animate(frames, { duration: CONFIG.pieceFlight, easing: 'linear', fill: 'forwards' });
+        setTimeout(() => el.remove(), CONFIG.pieceFlight + 20); // 도착하면 홈 동그라미가 이어받음
+        continue;
+      }
+      const el = makeCircle(w, size);
+      el.className = 'piece';
+      el.style.left = o.x + 'px'; el.style.top = o.y + 'px';
+      box.appendChild(el);
+      const a = Math.random() * Math.PI * 2, d = 160 + Math.random() * 380;
+      el.animate([
+        { transform: 'translate(-50%,-50%) scale(.4)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${Math.cos(a) * d * 0.6}px), calc(-50% + ${Math.sin(a) * d * 0.6}px)) scale(1)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(calc(-50% + ${Math.cos(a) * d}px), calc(-50% + ${Math.sin(a) * d + 140}px)) scale(.8)`, opacity: 0 },
+      ], { duration: 900 + Math.random() * 400, easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'forwards' });
+    }
+  },
+
+};
+
+/* ---------- 시작 ---------- */
+function boot() {
+  Theme.init();
+  Home.init();
+  Work.init();
+  Work.fillTitlePanel();
+  Badge.init();
+  const ul = $('#archiveList');
+  ARCHIVE.forEach((n) => ul.insertAdjacentHTML('beforeend', `<li>${n}</li>`));
+
+  // 스크롤바 너비 재기 (About 페이지 칸을 다른 페이지와 맞추는 데 씀)
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;top:-999px;width:100px;height:100px;overflow:scroll';
+  document.body.appendChild(probe);
+  document.documentElement.style.setProperty('--sbw', (probe.offsetWidth - probe.clientWidth) + 'px');
+  probe.remove();
+  $('#pinata').addEventListener('click', () => Intro.hit());
+  // 피냐타 화면에서는 막대기가 커서를 대신함 (술 달린 끝 = 마우스 위치)
+  const stickCur = $('#stickCursor');
+  $('#intro').addEventListener('pointermove', (e) => {
+    const w = stickCur.offsetWidth, h = stickCur.offsetHeight;
+    stickCur.style.left = (e.clientX - w * 0.17) + 'px';
+    stickCur.style.top = (e.clientY - h * 0.13) + 'px';
+    stickCur.classList.add('live');
+  });
+  $('#intro').addEventListener('pointerleave', () => stickCur.classList.remove('live'));
+  $('#skipBtn').addEventListener('click', () => Intro.finish(false));
+  $('#replayBtn').addEventListener('click', () => Intro.show(true));
+  // 이력서: 파일이 생기면 CV_URL에 경로를 넣으면 다운로드됨. 지금은 잠깐 Coming soon 표시
+  const cv = $('#cvBtn');
+  cv.addEventListener('click', () => {
+    if (CONFIG.cvUrl) { const a = document.createElement('a'); a.href = CONFIG.cvUrl; a.download = ''; a.click(); return; }
+    cv.textContent = 'Coming soon';
+    setTimeout(() => (cv.textContent = 'Download CV'), 1500);
+  });
+  // 메뉴 끝 컬러 칩: 누르면 한 바퀴 돌며 다른 컬러 모드로
+  const chip = $('#shuffleBtn');
+  chip.addEventListener('click', () => {
+    const from = Theme.current;
+    Theme.shuffle();
+    moveChip(from, Theme.current); // 돌리지 않고 조각만 순서대로 이동
+    syncBrowserBar();
+  });
+
+  // Safari 새로고침 뒤: 스크롤 위치 복원, 피냐타로 바꿨으면 홈에서 사탕 튀어나오게
+  let restore = null, burst = false;
+  try {
+    restore = sessionStorage.getItem('restoreScroll'); sessionStorage.removeItem('restoreScroll');
+    burst = sessionStorage.getItem('burstOnLoad') === '1'; sessionStorage.removeItem('burstOnLoad');
+  } catch (e) {}
+  if (burst) {
+    Home.burst = true;
+    try { Home.burstOrigin = JSON.parse(sessionStorage.getItem('burstOrigin') || 'null'); sessionStorage.removeItem('burstOrigin'); } catch (e) {}
+  }
+  route();
+  if (restore && !burst) {
+    // 브라우저 기본 스크롤 복원이 덮어쓰지 않게 끄고, 그린 다음에 이동
+    try { history.scrollRestoration = 'manual'; } catch (e) {}
+    const y = Number(restore);
+    requestAnimationFrame(() => window.scrollTo(0, y));
+    window.addEventListener('load', () => window.scrollTo(0, y), { once: true });
+  }
+  // 재방문? 아니면 피냐타 인트로
+  if (!store.get(CONFIG.storageKey)) Intro.show();
+}
+boot();
