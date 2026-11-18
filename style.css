@@ -944,3 +944,22 @@ html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; heig
 
 /* 홈 'drag something interesting': 시각 중심에 맞게 살짝 위로 */
 .drop-text { top: calc(50% - 3vh); }
+
+/* 헤더 글자 크게 (메인, 다른 페이지 똑같이) */
+@media (min-width: 900px) {
+  .nav .logo, body:not(.on-home) .nav .logo { font-size: 17px; }
+  .nav nav a, body:not(.on-home) .nav nav a { font-size: 14px; }
+  .shuffle-chip, body:not(.on-home) .shuffle-chip { width: 20px; height: 20px; }
+}
+@media (min-width: 900px) and (max-width: 1300px) {
+  .nav .logo, body:not(.on-home) .nav .logo { font-size: 15.5px; }
+  .nav nav a, body:not(.on-home) .nav nav a { font-size: 13px; }
+  .shuffle-chip, body:not(.on-home) .shuffle-chip { width: 19px; height: 19px; }
+}
+@media (min-width: 900px) and (max-width: 1080px) {
+  .nav .logo, body:not(.on-home) .nav .logo { font-size: 13.5px; }
+  .nav nav a, body:not(.on-home) .nav nav a { font-size: 11.5px; }
+  .shuffle-chip, body:not(.on-home) .shuffle-chip { width: 17px; height: 17px; }
+  .nav, body.on-home .nav, body:not(.on-home) .nav { gap: 14px; padding-left: 14px; padding-right: 8px; }
+  .nav nav, body.on-home .nav nav, body:not(.on-home) .nav nav { gap: 9px; }
+}
