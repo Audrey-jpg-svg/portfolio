@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cheese Cups</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#B9D66F;
+    /* 커서 = 치즈 */
+    cursor:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><path d='M4 30 L36 11 Q41 9 42 15 L42 30 Q42 34 37 34 L8 34 Q4 34 4 30Z' fill='%23FFD23F' stroke='%237a4b12' stroke-width='3' stroke-linejoin='round'/><ellipse cx='16' cy='28' rx='3.2' ry='2.6' fill='%23F0A91B'/><ellipse cx='29' cy='25' rx='4' ry='3' fill='%23F0A91B'/><ellipse cx='34' cy='17.5' rx='2.4' ry='2' fill='%23F0A91B'/></svg>") 22 22, auto}
+  /* 치즈가 컵 밑에 숨겨진 동안의 커서 = 손 */
+  body.hand,body.hand *{cursor:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><g fill='%23FFF8F0' stroke='%234a2b2b' stroke-width='2.6' stroke-linejoin='round' stroke-linecap='round'><rect x='9' y='7' width='5.5' height='19' rx='2.75'/><rect x='15.5' y='4' width='5.5' height='22' rx='2.75'/><rect x='22' y='5' width='5.5' height='21' rx='2.75'/><rect x='28.5' y='9' width='5.5' height='17' rx='2.75'/><path d='M9 22 Q3 20 4 27 Q7 38 18 40 L28 40 Q36 38 35 26 L34 22 L9 22Z'/></g></svg>") 20 8, pointer !important}
+  #bg,#fg{position:fixed;inset:0;width:100vw;height:100vh;display:block} /* 배경/컵 레이어만 전체 화면 (목록 안 사진 캔버스는 제외) */
+  #ui{position:fixed;left:14px;top:14px;display:flex;gap:8px;align-items:center;font:12px/1 -apple-system,Segoe UI,sans-serif;color:#4a2b2b}
+  #ui button{font:inherit;color:inherit;background:#FFF8E1;border:2.5px solid #4a2b2b;border-radius:99px;padding:8px 14px;cursor:inherit}
+  #msg{font-weight:700}
+  #camb.on{background:#4a2b2b !important;color:#FFF8E1}
+  /* 옆 리스트 맨 위에 작은 실시간 카메라 화면 (살짝 블러). 카메라가 꺼져 있으면 안 보임 */
+  #camwrap{display:none;position:relative;overflow:hidden;border-radius:12px;border:2.5px solid #4a2b2b;height:112px;background:#222}
+  body.camon #camwrap{display:block}
+  #camwrap video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1) scale(1.08);filter:blur(5px);display:block}
+  #camwrap span{position:absolute;left:8px;top:6px;font-size:9px;font-weight:700;color:#fff;text-shadow:0 0 3px #000;letter-spacing:.1em}
+  #side{position:fixed;right:14px;top:14px;width:210px;max-height:calc(100vh - 28px);overflow:hidden;display:flex;flex-direction:column;gap:6px;font:11px/1.4 ui-monospace,Menlo,monospace;color:#4a2b2b;pointer-events:none}
+  #side .title{font-weight:700;letter-spacing:.08em;text-align:right}
+  #side .sus{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;background:#FFF8E1;border:2.5px solid #4a2b2b;border-radius:12px;padding:6px}
+  #side .sus.lost{opacity:.5}
+  #side .sus canvas.face{width:56px;height:56px;border:2px solid #4a2b2b;border-radius:8px;flex:none;background:#ddd;filter:blur(4px)}
+  #side .sus > div:first-child{width:100%}
+  #side .sus .capwrap{width:72px;flex:none;overflow:hidden;border-radius:8px;border:2px solid #4a2b2b;position:relative;height:56px;background:#ddd}
+  #side .sus .capwrap canvas{width:100%;height:100%;object-fit:cover;filter:blur(4px);transform:scale(1.1);display:block}
+  #side .sus .capwrap span{position:absolute;left:4px;top:2px;font-size:7px;font-weight:700;color:#fff;text-shadow:0 0 3px #000}
+  #camerr{position:fixed;right:14px;bottom:14px;max-width:300px;font:12px/1.4 -apple-system,sans-serif;color:#4a2b2b;text-align:right}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<canvas id="fg"></canvas>
+<div id="ui"><button id="shuf">SHUFFLE</button><button id="reset">RESET</button><button id="camb">CAM</button><span id="msg"></span></div>
+<div id="camerr"></div>
+<div id="side"><div id="camwrap"><video id="cam" autoplay muted playsinline></video><span>LIVE</span></div><div class="title">SUSPECTS LIST</div><div id="suspects"></div></div>
+<script>
+// 햄스터 치즈 숨기기 (종이컵 게임)
+//  - 배경: 눈물 흘리는 눈만 남기고, 눈동자는 계속 커서(치즈)를 쫓아봄
+//  - 아래 종이컵 3개. 컵을 클릭하면 치즈가 컵 밑으로 들어가 숨음 / 숨긴 뒤 컵을 클릭하면 컵을 들어 확인
+//  - 컵을 마우스로 끌어다 다른 컵 위에 놓으면 자리 바꿈, SHUFFLE(S)은 자동으로 샤샤샥 섞음 (잔상이 강하게 남음)
+const bg = document.getElementById('bg'), fg = document.getElementById('fg');
+const bctx = bg.getContext('2d'), fctx = fg.getContext('2d');
+const msg = document.getElementById('msg');
+const INK = '#4a2b2b', CREAM = '#FFFFFF', PINK = '#F4A6B8', CHEESE = '#FFD23F';
+let W, H, dpr, CW, GROUND, SLOT = [];
+
+function layout() {
+  dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+  for (const c of [bg, fg]) { c.width = W * dpr; c.height = H * dpr; }
+  bctx.setTransform(dpr, 0, 0, dpr, 0, 0); fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  CW = Math.min(W * 0.2, H * 0.24, 170); GROUND = H * 0.86;
+  SLOT = [W * 0.27, W * 0.5, W * 0.73];
+  for (const c of cups) { if (!c.tw && !c.drag) c.x = SLOT[c.slot]; }
+}
+
+// ---- 종이컵 ----
+const cups = [0, 1, 2].map(i => ({ id: i, slot: i, x: 0, lift: 0, liftTo: 0, hasCheese: false, tw: null, drag: false, px: 0 }));
+let hidden = null, shuffling = false, mouse = { x: innerWidth / 2, y: innerHeight / 2 }, fade = 0.5;
+let flying = null; // 치즈가 컵 밑으로 들어가는 연출 { x0,y0,cup,t0 }
+
+function drawCheese(ctx, x, y, s, rot = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+  ctx.beginPath(); ctx.moveTo(-18, 8); ctx.lineTo(14, -11); ctx.quadraticCurveTo(19, -13, 20, -7); ctx.lineTo(20, 8); ctx.quadraticCurveTo(20, 12, 15, 12); ctx.lineTo(-14, 12); ctx.quadraticCurveTo(-18, 12, -18, 8); ctx.closePath();
+  ctx.fillStyle = CHEESE; ctx.fill(); ctx.lineWidth = 3 / s * 1; ctx.strokeStyle = '#7a4b12'; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.fillStyle = '#F0A91B';
+  for (const [ex, ey, rx, ry] of [[-6, 6, 3.2, 2.6], [7, 3, 4, 3], [12, -4, 2.4, 2]]) { ctx.beginPath(); ctx.ellipse(ex, ey, rx, ry, 0, 0, 6.2832); ctx.fill(); }
+  ctx.restore();
+}
+
+function drawCup(ctx, x, lift, alpha, cheese) {
+  const w = CW, h = CW * 1.15, y = GROUND - lift;
+  ctx.save(); ctx.globalAlpha = alpha;
+  if (cheese) drawCheese(ctx, x, GROUND - h * 0.12, w / 62, 0); // 컵 밑에 숨은 치즈 (컵이 내려와 있으면 컵에 가려짐)
+  ctx.beginPath(); ctx.moveTo(x - w / 2, y); ctx.lineTo(x - w * 0.34, y - h); ctx.lineTo(x + w * 0.34, y - h); ctx.lineTo(x + w / 2, y); ctx.closePath();
+  ctx.fillStyle = CREAM; ctx.fill();
+  ctx.save(); ctx.clip(); // 띠 무늬
+  ctx.fillStyle = '#F1F1F1'; ctx.fillRect(x - w, y - h * 0.62, w * 2, h * 0.07); ctx.restore(); // 흰 컵: 아주 연한 회색 선만 살짝
+  ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(x, y, w / 2, w * 0.09, 0, 0, 6.2832); // 아래(열린 쪽) 테두리
+  ctx.fillStyle = '#EDEDED'; ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(x, y - h, w * 0.34, w * 0.06, 0, 0, 6.2832); ctx.fillStyle = CREAM; ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+// ---- 자리 바꾸기 / 셔플 (이동 중에는 잔상을 강하게) ----
+function swapCups(a, b, dur, arc) {
+  const sa = a.slot, sb = b.slot; a.slot = sb; b.slot = sa;
+  const t0 = performance.now();
+  a.tw = { from: a.x, to: SLOT[a.slot], t0, dur, arc }; b.tw = { from: b.x, to: SLOT[b.slot], t0, dur, arc: -arc };
+}
+function shuffleCups() {
+  if (shuffling) return;
+  shuffling = true; msg.textContent = '샤샤샥…';
+  let n = 9;
+  const next = () => {
+    if (n-- <= 0) { shuffling = false; msg.textContent = hidden ? '치즈는 어디에?' : ''; return; }
+    const i = Math.floor(Math.random() * 3); let j; do { j = Math.floor(Math.random() * 3); } while (j === i);
+    const a = cups.find(c => c.slot === i), b = cups.find(c => c.slot === j);
+    const dur = 170 + Math.random() * 90;
+    swapCups(a, b, dur, (Math.random() < 0.5 ? 1 : -1) * CW * 0.5);
+    setTimeout(next, dur + 20);
+  };
+  next();
+}
+
+// ---- 입력 ----
+const cupAt = (x, y) => cups.find(c => Math.abs(x - c.x) < CW * 0.5 && y > GROUND - CW * 1.2 - c.lift && y < GROUND + CW * 0.12);
+let down = null;
+addEventListener('pointermove', e => {
+  mouse = { x: e.clientX, y: e.clientY };
+  if (down && down.cup) {
+    if (!down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { down.moved = true; down.cup.drag = true; }
+    if (down.moved) down.cup.x = Math.min(W - CW / 2, Math.max(CW / 2, e.clientX));
+  }
+});
+addEventListener('pointerdown', e => { if (shuffling || e.target.closest('#ui')) return; const c = cupAt(e.clientX, e.clientY); down = { x: e.clientX, y: e.clientY, cup: c, moved: false }; });
+addEventListener('pointerup', e => {
+  if (!down || !down.cup) { down = null; return; }
+  const c = down.cup;
+  if (down.moved) { // 끌어놓기: 가장 가까운 다른 컵과 자리 바꿈(없으면 원래 자리로)
+    c.drag = false;
+    const other = cups.filter(o => o !== c).sort((p, q) => Math.abs(p.x - c.x) - Math.abs(q.x - c.x))[0];
+    if (other && Math.abs(other.x - c.x) < CW * 1.1) swapCups(c, other, 200, CW * 0.45);
+    else c.tw = { from: c.x, to: SLOT[c.slot], t0: performance.now(), dur: 160, arc: 0 };
+  } else clickCup(c);
+  down = null;
+});
+function clickCup(c) {
+  if (shuffling || flying) return;
+  if (!hidden) { // 치즈를 컵 밑에 숨김: 치즈가 날아들고 컵이 살짝 들렸다 내려옴
+    flying = { x0: mouse.x, y0: mouse.y, cup: c, t0: performance.now() };
+    c.liftTo = CW * 0.45; msg.textContent = '';
+  } else { // 확인: 컵을 들어서 치즈가 있는지 봄
+    c.liftTo = CW * 0.8;
+    msg.textContent = c.hasCheese ? '찾았다! 🧀' : '여긴 없어…';
+    setTimeout(() => { c.liftTo = 0; if (c.hasCheese) setTimeout(() => { msg.textContent = ''; }, 800); }, 1100);
+  }
+}
+document.getElementById('shuf').addEventListener('click', e => { e.stopPropagation(); shuffleCups(); });
+document.getElementById('reset').addEventListener('click', e => { e.stopPropagation(); resetAll(); });
+addEventListener('keydown', e => { if (e.key === 's' || e.key === 'S') shuffleCups(); if (e.key === 'r' || e.key === 'R') resetAll(); });
+function resetAll() { hidden = null; flying = null; shuffling = false; msg.textContent = ''; cups.forEach((c, i) => { c.hasCheese = false; c.slot = i; c.tw = null; c.drag = false; c.liftTo = 0; c.x = SLOT[i]; }); }
+
+// ---- 눈 (눈물 흘리는 눈만 남김, 눈동자는 커서를 쫓음) ----
+const drops = []; let lastDrop = 0;
+// 손그림 느낌: 모양을 완벽한 원/곡선 대신 살짝 찌그러진 덩어리로 그리고, 140ms 마다 모양이 조금씩 바뀌어(프레임 애니메이션처럼) 선이 꿈틀거림
+const DARK = '#3b2222';
+function blob(ctx, cx, cy, rx, ry, seed, amp = 0.09, n = 22) {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 6.2832, r = 1 + amp * (0.6 * Math.sin(a * 2 + seed) + 0.4 * Math.sin(a * 3 + seed * 1.7) + 0.3 * Math.sin(a * 5 + seed * 2.3));
+    pts.push([cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]);
+  }
+  ctx.beginPath(); ctx.moveTo((pts[0][0] + pts[n - 1][0]) / 2, (pts[0][1] + pts[n - 1][1]) / 2);
+  for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; ctx.quadraticCurveTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); }
+  ctx.closePath();
+}
+const jit = (i, seed, amp) => (Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453 % 1) * amp; // 선 위 점을 살짝 흔듦
+function wobLine(ctx, pts, seed, amp) { // 점들을 이어 부드러운 꿈틀거리는 선으로
+  ctx.beginPath(); ctx.moveTo(pts[0][0] + jit(0, seed, amp), pts[0][1] + jit(1, seed, amp));
+  for (let i = 1; i < pts.length - 1; i++) {
+    const p = pts[i], q = pts[i + 1], px = p[0] + jit(i * 2, seed, amp), py = p[1] + jit(i * 2 + 1, seed, amp);
+    ctx.quadraticCurveTo(px, py, (px + q[0]) / 2, (py + q[1]) / 2);
+  }
+  const l = pts[pts.length - 1]; ctx.lineTo(l[0] + jit(99, seed, amp), l[1] + jit(98, seed, amp));
+}
+
+// 시선: 평소엔 커서를 보고, 컵이 움직이는 동안(셔플)엔 컵을 빠르게 따라감 (치즈를 숨긴 컵이 있으면 그 컵을, 없으면 움직이는 컵을)
+const gaze = { x: innerWidth / 2, y: innerHeight / 2 }; let gazeBoost = false, followCup = null, followUntil = 0;
+function updateGaze(now) {
+  const movingCups = cups.filter(c => c.tw), active = shuffling || movingCups.length;
+  let tx = mouse.x, ty = mouse.y, k = 0.22;
+  if (active) {
+    let c = hidden ? cups.find(c => c.hasCheese) : followCup;
+    if (!hidden && (!followCup || now > followUntil || !followCup.tw) && movingCups.length) { followCup = movingCups[Math.floor(Math.random() * movingCups.length)]; followUntil = now + 220; c = followCup; }
+    c = c || cups[1];
+    tx = c.x; ty = GROUND - CW * 0.5; k = 0.45; // 샤샤샥 빠르게 쫓아감
+  }
+  gazeBoost = !!active;
+  gaze.x += (tx - gaze.x) * k; gaze.y += (ty - gaze.y) * k;
+}
+
+function drawEyes(t) {
+  bctx.fillStyle = '#B9D66F'; bctx.fillRect(0, 0, W, H);
+  bctx.strokeStyle = '#7F9A3A'; bctx.lineWidth = 3; bctx.lineCap = 'round';
+  for (const [gx, gy] of [[0.07, 0.93], [0.93, 0.9], [0.5, 0.97], [0.18, 0.1], [0.86, 0.14]]) { // 풀 몇 포기
+    const x = gx * W, y = gy * H; bctx.beginPath();
+    for (const dx of [-8, 0, 8]) { bctx.moveTo(x + dx, y); bctx.lineTo(x + dx * 1.6, y - 18); }
+    bctx.stroke();
+  }
+  const er = Math.min(W * 0.05, H * 0.085, 64), cx = W / 2, cy = H * 0.3, gap = er * 2.6;
+  const fr = Math.floor(t / 140) % 4, sd = fr * 0.9; // 손그림 프레임
+  bctx.lineCap = 'round'; bctx.lineJoin = 'round';
+
+  for (const side of [-1, 1]) {
+    const ex = cx + side * gap, k = side > 0 ? 3 : 0;
+    // 볼터치: 찌그러진 분홍 덩어리 + 굵은 갈색 빗금 3개
+    const bx = ex + side * er * 2.25, by = cy + er * 1.25; // 눈물자국과 겹치지 않게 바깥쪽으로 띄움
+    blob(bctx, bx, by, er * 1.3, er * 0.88, sd + k, 0.07); bctx.fillStyle = '#F4B7C5'; bctx.fill();
+    bctx.strokeStyle = DARK; bctx.lineWidth = er * 0.16;
+    for (let i = -1; i <= 1; i++) {
+      const lx = bx + i * er * 0.44 + side * er * 0.1;
+      wobLine(bctx, [[lx - er * 0.06, by - er * 0.38], [lx + er * 0.02, by], [lx - er * 0.06, by + er * 0.4]], sd + i + k, er * 0.03); bctx.stroke();
+    }
+    // 눈물: 눈 아래 안쪽에서 구불구불 내려오는 선
+    const tx = ex - side * er * 0.15, ty = cy + er * 0.95;
+    bctx.lineWidth = er * 0.15;
+    wobLine(bctx, [[tx, ty], [tx + side * er * 0.15, ty + er * 0.3], [tx - side * er * 0.15, ty + er * 0.6], [tx + side * er * 0.3, ty + er * 0.85], [tx + side * er * 0.7, ty + er * 0.8]], sd + k + 2, er * 0.04); bctx.stroke();
+    // 축 처진 눈썹: 안쪽이 높고 바깥쪽이 아래로 처짐
+    bctx.strokeStyle = DARK; bctx.lineWidth = er * 0.15;
+    wobLine(bctx, [[ex - side * er * 0.85, cy - er * 1.7], [ex + side * er * 0.1, cy - er * 1.55], [ex + side * er * 1.05, cy - er * 1.1]], sd + k + 6, er * 0.03); bctx.stroke();
+    // 눈물자국 바깥쪽 선: 눈 바깥 아래에서 곧게 내려와 눈물선 끝과 이어져 자국이 닫힘
+    bctx.strokeStyle = DARK; bctx.lineWidth = er * 0.15;
+    wobLine(bctx, [[ex + side * er * 0.8, cy + er * 0.75], [ex + side * er * 0.82, cy + er * 1.3], [ex + side * er * 0.78, cy + er * 1.6], [ex + side * er * 0.55, cy + er * 1.75]], sd + k + 8, er * 0.02); bctx.stroke();
+    // 눈: 까만 찌그러진 덩어리 + 안쪽 흰 하이라이트(둥근 점 + 아래쪽 흰 곡선). 눈동자 = 하이라이트가 커서 쪽으로 이동
+    const dx = gaze.x - ex, dy = gaze.y - cy, d = Math.hypot(dx, dy) || 1, lk = er * (gazeBoost ? 0.3 : 0.14), ox = (dx / d) * Math.min(lk, d * 0.1), oy = (dy / d) * Math.min(lk, d * 0.1);
+    blob(bctx, ex + ox * 0.5, cy + oy * 0.5, er, er * 1.02, sd + k + 1, 0.08); bctx.fillStyle = DARK; bctx.fill();
+    bctx.fillStyle = '#fff';
+    blob(bctx, ex + ox * 1.6, cy - er * 0.12 + oy * 1.6, er * 0.34, er * 0.22, sd + k, 0.1, 14); bctx.fill();                 // 위쪽 흰 점
+    bctx.strokeStyle = '#fff'; bctx.lineWidth = er * 0.14;
+    wobLine(bctx, [[ex - er * 0.38 + ox * 1.4, cy + er * 0.32 + oy * 1.4], [ex + ox * 1.4, cy + er * 0.46 + oy * 1.4], [ex + er * 0.36 + ox * 1.4, cy + er * 0.28 + oy * 1.4]], sd + k + 4, er * 0.02); bctx.stroke(); // 아래 흰 곡선
+  }
+
+  // 코: 까만 작은 종 모양 덩어리 + 하얀 점 / 입: 짧은 대시
+  const ny = cy + er * 1.15;
+  bctx.beginPath();
+  const nw = er * 0.55, w = (i) => 1 + jit(i, sd + 7, 0.06);
+  bctx.moveTo(cx, ny - nw * 0.7 * w(1));
+  bctx.quadraticCurveTo(cx + nw * 0.35, ny - nw * 0.1, cx + nw * 1.05 * w(2), ny - nw * 0.35);
+  bctx.quadraticCurveTo(cx + nw * 1.2, ny + nw * 0.3, cx + nw * 0.4, ny + nw * 0.55 * w(3));
+  bctx.lineTo(cx - nw * 0.4, ny + nw * 0.55 * w(4));
+  bctx.quadraticCurveTo(cx - nw * 1.2, ny + nw * 0.3, cx - nw * 1.05 * w(5), ny - nw * 0.35);
+  bctx.quadraticCurveTo(cx - nw * 0.35, ny - nw * 0.1, cx, ny - nw * 0.7 * w(1)); bctx.closePath();
+  bctx.strokeStyle = DARK; bctx.lineWidth = er * 0.15; bctx.stroke(); // 코: 속은 비우고 외곽선만
+  bctx.fillStyle = '#F4B7C5'; bctx.beginPath(); bctx.arc(cx, ny + nw * 0.2, nw * 0.14, 0, 6.2832); bctx.fill();
+  bctx.strokeStyle = DARK; bctx.lineWidth = er * 0.17;
+  wobLine(bctx, [[cx - er * 0.28, ny + er * 0.95], [cx, ny + er * 0.98], [cx + er * 0.26, ny + er * 0.93]], sd + 11, er * 0.03); bctx.stroke(); // 입: 짧은 대시 (원래대로)
+}
+
+// ---- 카메라 얼굴 추적 -> SUSPECTS LIST (원본 컬러 초상) ----
+// 영상은 화면에 안 보이고, 인식된 사람의 얼굴 사진/좌표/시각만 오른쪽 목록에 기록됨. CAM 버튼으로 켜고 끔.
+const video = document.getElementById('cam'), cambBtn = document.getElementById('camb'), susEl = document.getElementById('suspects'), errEl = document.getElementById('camerr');
+let detector = null, stream = null, camOn = false, tracks = [], nextId = 1, lastDet = 0;
+const LOST_MS = 1200, MATCH_DIST = 0.18, MAX_LIST = 8, PORTRAIT_MS = 500;
+const pad2 = n => String(n).padStart(2, '0'), clock = d => `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+function camSay(t) { errEl.textContent = t; clearTimeout(camSay.t); camSay.t = setTimeout(() => errEl.textContent = '', 7000); }
+
+// 추적은 계속하지만(얼굴 위치/최신 얼굴 사진), 목록(SUSPECTS LIST)에는 엔터를 눌렀을 때만 올라감
+function newTrack(x, y, now) {
+  const cv2 = document.createElement('canvas'); cv2.width = cv2.height = 112; // 화면에 안 붙는 최신 얼굴 사진 보관용
+  const t = { id: nextId++, x, y, seen: now, cv: cv2, born: new Date(), portraitAt: 0, active: true };
+  tracks.push(t); return t;
+}
+function updateTrackText() {}
+
+let susCount = 0;
+function addSuspects() { // 엔터: 로그 한 줄(카드) 추가 = 발견 시각 + 좌표 + 그 순간의 캡처본(카메라가 켜져 있을 때)
+  const now = new Date(), act = camOn ? tracks.filter(t => t.active) : [];
+  let shot = null;
+  if (camOn && video.readyState >= 2) { // 이 순간의 전체 화면 캡처 (거울 반전)
+    shot = document.createElement('canvas'); shot.width = 224; shot.height = 168;
+    const g = shot.getContext('2d'); g.save(); g.translate(224, 0); g.scale(-1, 1); g.drawImage(video, 0, 0, 224, 168); g.restore();
+  }
+  // 인식된 얼굴이 있으면 얼굴마다, 없으면(카메라 꺼짐/얼굴 없음) 마우스 위치로 한 줄
+  const items = act.length ? act.map(t => ({ x: t.x, y: t.y, face: t.cv, who: '' })) : [{ x: mouse.x, y: mouse.y, face: null, who: camOn ? ' (얼굴 미인식 · 커서 위치)' : ' (커서 위치)' }];
+  for (const it of items) {
+    const row = document.createElement('div'); row.className = 'sus';
+    const tx = document.createElement('div'); susCount++;
+    tx.innerHTML = `SUSPECT ${pad2(susCount)}<br>발견 ${clock(now)}<br>x ${it.x.toFixed(0)}  y ${it.y.toFixed(0)}${it.who}`;
+    row.append(tx);
+    if (it.face) { const face = document.createElement('canvas'); face.width = face.height = 112; face.className = 'face'; face.getContext('2d').drawImage(it.face, 0, 0); row.append(face); }
+    if (shot) {
+      const capw = document.createElement('div'); capw.className = 'capwrap';
+      const cap = document.createElement('canvas'); cap.width = 224; cap.height = 168; cap.getContext('2d').drawImage(shot, 0, 0);
+      const capl = document.createElement('span'); capl.textContent = 'CAPTURE';
+      capw.append(cap, capl); row.append(capw);
+    }
+    susEl.prepend(row);
+  }
+  while (susEl.children.length > MAX_LIST) susEl.lastChild.remove();
+}
+
+function detectFaces(now) {
+  if (!camOn || !detector || video.readyState < 2 || now - lastDet < 66) return;
+  lastDet = now;
+  const vw = video.videoWidth, vh = video.videoHeight, res = detector.detectForVideo(video, now), used = new Set();
+  for (const d of res.detections) {
+    const b = d.boundingBox, x = (1 - (b.originX + b.width / 2) / vw) * W, y = ((b.originY + b.height / 2) / vh) * H;
+    let best = null, bd = MATCH_DIST * Math.min(W, H) * 2;
+    for (const t of tracks) { if (used.has(t) || !t.active) continue; const dist = Math.hypot(t.x - x, t.y - y); if (dist < bd) { bd = dist; best = t; } }
+    const t = best || newTrack(x, y, now);
+    used.add(t); t.x += (x - t.x) * 0.5; t.y += (y - t.y) * 0.5; t.seen = now;
+    if (now - t.portraitAt > PORTRAIT_MS) { // 얼굴 주변을 넉넉히 잘라 컬러 그대로 저장(거울 반전, 비트맵 처리 없음)
+      t.portraitAt = now;
+      const m = Math.max(b.width, b.height) * 0.7, sx = b.originX + b.width / 2 - m, sy = b.originY + b.height / 2 - m, g = t.cv.getContext('2d');
+      g.save(); g.translate(112, 0); g.scale(-1, 1); g.drawImage(video, sx, sy, m * 2, m * 2, 0, 0, 112, 112); g.restore();
+    }
+    updateTrackText(t);
+  }
+  for (const t of tracks) if (t.active && now - t.seen > LOST_MS) { t.active = false; updateTrackText(t); }
+  tracks = tracks.filter(t => t.active || now - t.seen < 5000);
+}
+async function startCam() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
+    video.srcObject = stream; await video.play();
+    if (!detector) {
+      const { FaceDetector, FilesetResolver } = await import('./models/vision_bundle.mjs');
+      const vision = await FilesetResolver.forVisionTasks('models/wasm');
+      detector = await FaceDetector.createFromOptions(vision, { baseOptions: { modelAssetPath: 'models/blaze_face_short_range.tflite' }, runningMode: 'VIDEO' });
+    }
+    camOn = true; cambBtn.classList.add('on'); document.body.classList.add('camon');
+  } catch (err) {
+    stopCam();
+    camSay({ NotAllowedError: '카메라 권한이 차단돼 있어요 (브라우저 설정에서 허용해 주세요)', NotFoundError: '카메라를 찾을 수 없어요', NotReadableError: '다른 앱이 카메라를 쓰고 있어요' }[err && err.name] || ('카메라/모델 오류: ' + (err && err.message)));
+  }
+}
+function stopCam() {
+  camOn = false; cambBtn.classList.remove('on'); document.body.classList.remove('camon');
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; video.srcObject = null;
+  for (const t of tracks) t.active = false;
+}
+cambBtn.addEventListener('click', e => { e.stopPropagation(); camOn ? stopCam() : startCam(); });
+addEventListener('keydown', e => {
+  if (e.key === 'c' || e.key === 'C') camOn ? stopCam() : startCam();
+  if (e.key === 'Enter' && !e.repeat) addSuspects();
+});
+
+// ---- 메인 루프 ----
+const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+function loop(now) {
+  detectFaces(now);
+  updateGaze(now);
+  drawEyes(now);
+  document.body.classList.toggle('hand', !!hidden); // 치즈가 숨겨지면 커서가 손으로
+  const moving = cups.some(c => c.tw);
+  // 잔상: 이동 중에는 지난 프레임을 천천히 지워서(길게 남김), 멈추면 빨리 지움
+  const want = moving || shuffling ? 0.08 : 0.55; fade += (want - fade) * 0.25;
+  fctx.globalCompositeOperation = 'destination-out'; fctx.fillStyle = `rgba(0,0,0,${fade})`; fctx.fillRect(0, 0, W, H);
+  fctx.globalCompositeOperation = 'source-over';
+
+  for (const c of cups) {
+    const prev = c.px || c.x;
+    if (c.tw) {
+      const p = Math.min(1, (now - c.tw.t0) / c.tw.dur), e = ease(p);
+      c.x = c.tw.from + (c.tw.to - c.tw.from) * e; c.arc = Math.sin(p * Math.PI) * c.tw.arc;
+      if (p >= 1) { c.tw = null; c.arc = 0; c.x = SLOT[c.slot]; }
+    } else if (!c.drag) c.x += (SLOT[c.slot] - c.x) * 0.25;
+    c.lift += (c.liftTo - c.lift) * 0.22;
+  }
+  // 치즈가 컵 밑으로 들어가는 연출
+  if (flying) {
+    const p = Math.min(1, (now - flying.t0) / 650), e = ease(p), c = flying.cup;
+    const tx = c.x, ty = GROUND - CW * 0.12;
+    const fx = flying.x0 + (tx - flying.x0) * e, fy = flying.y0 + (ty - flying.y0) * e - Math.sin(p * Math.PI) * CW * 0.6;
+    if (p < 1) drawCheese(fctx, fx, fy, 0.9 + (1 - p) * 0.3, p * 6.28);
+    else { c.hasCheese = true; hidden = c; c.liftTo = 0; flying = null; msg.textContent = '치즈를 숨겼어요! SHUFFLE을 눌러보세요'; }
+  }
+  for (const c of cups) {
+    const prev = c.px || c.x, lift = c.lift + (c.arc || 0) * 0.35 + (c.drag ? 14 : 0);
+    // 그림자
+    fctx.fillStyle = 'rgba(60,80,20,0.25)'; fctx.beginPath(); fctx.ellipse(c.x, GROUND + 6, CW * 0.55, CW * 0.09, 0, 0, 6.2832); fctx.fill();
+    // 이동 구간을 여러 개로 쪼개서 겹쳐 그림(빠르게 움직여도 끊김 없는 강한 잔상)
+    const steps = Math.min(8, Math.ceil(Math.abs(c.x - prev) / (CW * 0.12)));
+    for (let s = steps; s >= 1; s--) { const u = s / (steps + 1); drawCup(fctx, prev + (c.x - prev) * u, lift, 0.5, c.hasCheese); }
+    drawCup(fctx, c.x, lift, 1, c.hasCheese);
+    c.px = c.x;
+  }
+  requestAnimationFrame(loop);
+}
+addEventListener('resize', layout); layout(); cups.forEach(c => { c.x = SLOT[c.slot]; c.px = c.x; });
+msg.textContent = '컵을 클릭해서 치즈를 숨겨보세요';
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

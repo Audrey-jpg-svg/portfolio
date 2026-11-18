@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Network Map</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  canvas#c{display:block;width:100vw;height:100vh}
+  #hud{position:fixed;top:14px;left:14px;display:flex;flex-direction:column;gap:8px;font:10px/1.4 ui-monospace,Menlo,monospace;color:#FF1493;pointer-events:none}
+  #hud .title{opacity:.7;letter-spacing:.08em}
+  #hud .row{display:flex;gap:8px;align-items:center}
+  #hud canvas{width:64px;height:64px;image-rendering:pixelated;border:1px solid #FF1493;background:#000}
+  #hud .row.lost{opacity:.45}
+  #camBtn{position:fixed;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:1.5px solid #FF1493;background:transparent;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center}
+  #camBtn svg{width:20px;height:20px;stroke:#FF1493;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #camBtn .slash{display:none}
+  #camBtn.on{background:#FF1493}
+  #camBtn.on svg{stroke:#000}
+  #camBtn:not(.on) .slash{display:block}
+  #side{position:fixed;top:64px;right:14px;width:190px;max-height:calc(100vh - 110px);overflow:hidden;display:flex;flex-direction:column;gap:6px;font:10px/1.4 ui-monospace,Menlo,monospace;color:#FF1493;text-align:right;pointer-events:none}
+  #side .title{opacity:.7;letter-spacing:.08em}
+  #side .rec{display:flex;gap:6px;align-items:center;justify-content:flex-end;border-top:1px solid rgba(255,20,147,.35);padding-top:4px}
+  #side .sus{display:flex;gap:8px;align-items:center;justify-content:flex-end;border:1px solid rgba(255,20,147,.55);padding:5px;margin-bottom:5px}
+  #side .sus.lost{opacity:.45}
+  #side .sus canvas{width:56px;height:56px;border:1px solid #FF1493;flex:none;background:#000}
+  #side .rec canvas{width:48px;height:48px;image-rendering:pixelated;border:1px solid #FF1493;border-radius:50%;flex:none}
+  #cam{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none} /* 손/얼굴 인식용으로만 돌고 화면에는 안 보임 -- 보이는 건 점 위치의 동그란 얼굴뿐 */
+  #msg{position:fixed;bottom:14px;right:14px;right:14px;max-width:260px;font:10px/1.4 ui-monospace,Menlo,monospace;color:#FF1493;text-align:right}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<video id="cam" autoplay muted playsinline></video>
+<div id="hud"><div class="title">PERSON LOG</div><div id="log"></div></div>
+<button id="camBtn" aria-label="카메라 켜기/끄기" title="카메라 켜기/끄기"><svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg></button>
+<div id="side"><div class="title">SUSPECTS LIST</div><div id="suspects"></div><div class="title" style="margin-top:6px">SAVED  (ENTER)</div><div id="saved"></div></div>
+<div id="msg"></div>
+<script>
+// IMG_3377.mov 의 느낌: 검정 배경 위에 점(노드)들이 흩어져 있고 가까운 점끼리 얇은 선으로 이어짐.
+// 큰 텍스트 없이, 점마다 작은 글씨로 좌표를 표시. 선/점은 핫핑크. 점은 천천히 떠다니고 좌표도 같이 바뀜.
+const COUNT = 48;          // 점 개수
+const LINKS = 2;           // 점마다 이어지는 가장 가까운 이웃 수
+const MAX_DIST = 0.28;     // 이 거리(화면 짧은 변 대비)보다 멀면 선을 잇지 않음
+const SPEED = 0.18;        // 떠다니는 속도(px/frame)
+const PINK = '#FF1493';
+const FACE_SIZE = 44;      // 인식된 인물 위치에 뜨는 얼굴 크기(px)
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let W, H, nodes = [], mouse = null;
+
+function resize() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  nodes = Array.from({ length: COUNT }, () => {
+    const a = Math.random() * 6.283;
+    return {
+      x: 30 + Math.random() * (W - 60), y: 30 + Math.random() * (H - 60),
+      vx: Math.cos(a) * SPEED * (0.4 + Math.random()), vy: Math.sin(a) * SPEED * (0.4 + Math.random()),
+      big: Math.random() < 0.18   // 일부는 크게/밝게
+    };
+  });
+}
+
+addEventListener('mousemove', e => { mouse = { x: e.clientX, y: e.clientY }; });
+addEventListener('mouseleave', () => { mouse = null; });
+addEventListener('resize', resize);
+
+function step() {
+  for (const n of nodes) {
+    n.x += n.vx; n.y += n.vy;
+    if (n.x < 20 || n.x > W - 90) n.vx *= -1; // 오른쪽은 글씨 폭만큼 여유
+    if (n.y < 20 || n.y > H - 20) n.vy *= -1;
+  }
+}
+
+function draw() {
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const maxD = MAX_DIST * Math.min(W, H) * 1.6;
+  const hubs = tracks.filter(t => t.active).map(t => ({ x: t.x, y: t.y, mouse: true, person: t }));
+  if (mouse) hubs.push({ x: mouse.x, y: mouse.y, mouse: true });
+  const pts = nodes.concat(hubs);
+
+  // 선: 각 점에서 가장 가까운 이웃 LINKS개
+  ctx.lineWidth = 1;
+  const drawn = new Set();
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const near = [];
+    for (let j = 0; j < pts.length; j++) {
+      if (i === j) continue;
+      const d = Math.hypot(a.x - pts[j].x, a.y - pts[j].y);
+      if (d < maxD) near.push([d, j]);
+    }
+    near.sort((p, q) => p[0] - q[0]);
+    for (const [d, j] of near.slice(0, a.mouse ? 4 : LINKS)) {
+      const key = i < j ? i + '-' + j : j + '-' + i;
+      if (drawn.has(key)) continue;
+      drawn.add(key);
+      ctx.strokeStyle = `rgba(255,20,147,${(0.85 * (1 - d / maxD) + 0.15).toFixed(2)})`;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(pts[j].x, pts[j].y); ctx.stroke();
+    }
+  }
+
+  // 점 + 작은 좌표 글씨
+  ctx.font = '10px ui-monospace, Menlo, monospace';
+  ctx.textBaseline = 'middle';
+  for (const n of nodes) {
+    ctx.fillStyle = PINK;
+    ctx.beginPath(); ctx.arc(n.x, n.y, n.big ? 4 : 2.2, 0, 7); ctx.fill();
+    if (n.big) { // 큰 점은 바깥에 얇은 고리
+      ctx.strokeStyle = 'rgba(255,20,147,0.5)'; ctx.beginPath(); ctx.arc(n.x, n.y, 8, 0, 7); ctx.stroke();
+    }
+    ctx.fillStyle = n.big ? PINK : 'rgba(255,20,147,0.75)';
+    ctx.fillText(`${n.x.toFixed(0)}, ${n.y.toFixed(0)}`, n.x + (n.big ? 12 : 7), n.y);
+  }
+  for (const t of tracks) { // 인식된 인물: 큰 점 + 이중 고리 + 좌표
+    if (!t.active) continue;
+    const R = FACE_SIZE / 2;
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(t.x, t.y, R, 0, 7); ctx.fill();
+    if (t.hasFace) { // 현재 좌표에 작은 얼굴 (동그랗게 잘라서)
+      ctx.save(); ctx.beginPath(); ctx.arc(t.x, t.y, R, 0, 7); ctx.clip();
+      ctx.drawImage(t.pc, t.x - R, t.y - R, FACE_SIZE, FACE_SIZE); ctx.restore();
+    }
+    ctx.strokeStyle = PINK; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(t.x, t.y, R, 0, 7); ctx.stroke();
+    ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(t.x, t.y, R + 8, 0, 7); ctx.stroke();
+    ctx.fillStyle = PINK;
+    ctx.fillText(`P${String(t.id).padStart(2, '0')}  ${t.x.toFixed(0)}, ${t.y.toFixed(0)}`, t.x + R + 14, t.y);
+  }
+  ctx.strokeStyle = PINK; ctx.fillStyle = PINK; // 엔터로 저장한 좌표 표시 (+ 모양)
+  for (const m of marks) {
+    ctx.beginPath(); ctx.moveTo(m.x - 5, m.y); ctx.lineTo(m.x + 5, m.y); ctx.moveTo(m.x, m.y - 5); ctx.lineTo(m.x, m.y + 5); ctx.stroke();
+    ctx.fillText(`#${String(m.n).padStart(3, '0')}`, m.x + 8, m.y - 8);
+  }
+  if (mouse) {
+    const k = (Math.sin(performance.now() / 380) + 1) / 2; // 0~1로 반복: 커졌다 작아졌다
+    ctx.fillStyle = `rgba(255,20,147,${(0.38 - 0.2 * k).toFixed(2)})`; // 커질수록 더 투명
+    ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 10 + 24 * k, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(255,20,147,${(0.8 - 0.5 * k).toFixed(2)})`;
+    ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 10 + 24 * k, 0, 7); ctx.stroke();
+    ctx.fillStyle = PINK; ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 3, 0, 7); ctx.fill();
+    ctx.fillText(`${mouse.x.toFixed(0)}, ${mouse.y.toFixed(0)}`, mouse.x + 8, mouse.y);
+  }
+}
+
+// ---- 카메라 + 인물 인식 ----
+// 카메라 영상은 화면에 절대 보이지 않음(프라이버시). 얼굴을 찾아서 좌표(화면 기준, 거울 반전)와
+// 작은 초상(얼굴 크롭)만 좌상단 로그에 기록. 인물이 사라졌다가 다시 나타나면 새 기록으로 남김.
+const video = document.getElementById('cam'), camBtn = document.getElementById('camBtn');
+const logEl = document.getElementById('log'), msgEl = document.getElementById('msg');
+let detector = null, stream = null, camOn = false, tracks = [], nextId = 1, lastDet = 0;
+const LOST_MS = 1200, MATCH_DIST = 0.18, MAX_LOG = 6, PORTRAIT_MS = 600;
+
+// 사진을 작은 1비트 비트맵(베이어 디더링, 핫핑크/검정)으로 바꿔서 dst 캔버스에 픽셀 그대로 확대해 그림
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+let bmTmp = null;
+function bitmapify(src, dst, n = 28) {
+  if (!bmTmp) bmTmp = document.createElement('canvas');
+  bmTmp.width = bmTmp.height = n;
+  const g = bmTmp.getContext('2d', { willReadFrequently: true });
+  g.drawImage(src, 0, 0, n, n);
+  const im = g.getImageData(0, 0, n, n), d = im.data;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const i = (y * n + x) * 4;
+    let lum = (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255;
+    lum = Math.min(1, Math.max(0, (lum - 0.5) * 1.5 + 0.5));
+    const on = lum > (BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16;
+    d[i] = on ? 255 : 0; d[i + 1] = on ? 20 : 0; d[i + 2] = on ? 147 : 0; d[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  const o = dst.getContext('2d'); o.imageSmoothingEnabled = false;
+  o.drawImage(bmTmp, 0, 0, dst.width, dst.height);
+}
+
+function say(t) { msgEl.textContent = t; clearTimeout(say.t); say.t = setTimeout(() => msgEl.textContent = '', 7000); }
+const pad = n => String(n).padStart(2, '0');
+const clock = d => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+
+function newTrack(x, y, now) {
+  const el = document.createElement('div'); el.className = 'row';
+  const pc = document.createElement('canvas'); pc.width = pc.height = 112; // 실시간 얼굴(그대로) -- 화면 위 얼굴 표시에 사용
+  const bc = document.createElement('canvas'); bc.width = bc.height = 64;   // 로그에 남는 비트맵 초상
+  const tx = document.createElement('div');
+  el.append(bc, tx); logEl.prepend(el);
+  while (logEl.children.length > MAX_LOG) logEl.lastChild.remove();
+  const t = { id: nextId++, x, y, seen: now, el, pc, bc, tx, born: new Date(), portraitAt: 0, active: true };
+  // 용의자 목록(SUSPECTS LIST): 비트맵이 아닌 원본 컬러 초상으로 기록
+  const srow = document.createElement('div'); srow.className = 'sus';
+  const sc = document.createElement('canvas'); sc.width = sc.height = 112;
+  const stx = document.createElement('div');
+  srow.append(stx, sc); document.getElementById('suspects').prepend(srow);
+  while (document.getElementById('suspects').children.length > 5) document.getElementById('suspects').lastChild.remove();
+  t.srow = srow; t.sc = sc; t.stx = stx;
+  tracks.push(t); return t;
+}
+
+function updateText(t) {
+  t.tx.innerHTML = `P${pad(t.id)} ${t.active ? 'TRACKING' : 'LOST'}<br>x ${t.x.toFixed(0)}  y ${t.y.toFixed(0)}<br>since ${clock(t.born)}`;
+  t.el.classList.toggle('lost', !t.active);
+  if (t.stx) {
+    t.stx.innerHTML = `SUSPECT ${pad(t.id)}<br>${t.active ? 'TRACKING' : 'LOST'}<br>last x ${t.x.toFixed(0)}  y ${t.y.toFixed(0)}<br>first ${clock(t.born)}`;
+    t.srow.classList.toggle('lost', !t.active);
+  }
+}
+
+function detect(now) {
+  if (!detector || video.readyState < 2) return;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const res = detector.detectForVideo(video, now);
+  const used = new Set();
+  for (const d of res.detections) {
+    const b = d.boundingBox;
+    const x = (1 - (b.originX + b.width / 2) / vw) * W, y = ((b.originY + b.height / 2) / vh) * H;
+    let best = null, bd = MATCH_DIST * Math.min(W, H) * 2;
+    for (const t of tracks) {
+      if (used.has(t) || !t.active) continue;
+      const dist = Math.hypot(t.x - x, t.y - y);
+      if (dist < bd) { bd = dist; best = t; }
+    }
+    const t = best || newTrack(x, y, now);
+    used.add(t);
+    t.x += (x - t.x) * 0.5; t.y += (y - t.y) * 0.5; t.seen = now;
+    { // 얼굴 주변을 조금 넉넉히 잘라 저장(거울 반전): 실시간 얼굴은 매번 그대로, 로그용 비트맵은 주기적으로 갱신
+      const m = Math.max(b.width, b.height) * 0.7, sx = b.originX + b.width / 2 - m, sy = b.originY + b.height / 2 - m;
+      const g = t.pc.getContext('2d');
+      g.save(); g.translate(112, 0); g.scale(-1, 1);
+      g.drawImage(video, sx, sy, m * 2, m * 2, 0, 0, 112, 112); g.restore();
+      t.hasFace = true;
+      if (now - t.portraitAt > PORTRAIT_MS) { t.portraitAt = now; bitmapify(t.pc, t.bc, 32); t.sc.getContext('2d').drawImage(t.pc, 0, 0); }
+    }
+    updateText(t);
+  }
+  for (const t of tracks) if (t.active && now - t.seen > LOST_MS) { t.active = false; updateText(t); }
+  tracks = tracks.filter(t => t.active || t.el.isConnected);
+}
+
+async function startCam() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
+    video.srcObject = stream; await video.play();
+    if (!detector) {
+      const { FaceDetector, FilesetResolver } = await import('./models/vision_bundle.mjs');
+      const vision = await FilesetResolver.forVisionTasks('models/wasm');
+      detector = await FaceDetector.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: 'models/blaze_face_short_range.tflite' }, runningMode: 'VIDEO'
+      });
+    }
+    camOn = true; camBtn.classList.add('on');
+  } catch (err) {
+    stopCam();
+    say({ NotAllowedError: '카메라 권한이 차단돼 있어요 (브라우저 설정에서 허용해 주세요)', NotFoundError: '카메라를 찾을 수 없어요',
+      NotReadableError: '다른 앱이 카메라를 쓰고 있어요' }[err && err.name] || ('카메라/모델 오류: ' + (err && err.message)));
+  }
+}
+
+function stopCam() {
+  camOn = false; camBtn.classList.remove('on');
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; video.srcObject = null;
+  for (const t of tracks) if (t.active) { t.active = false; updateText(t); } // 끄면 기록은 LOST로 남김
+}
+
+// ---- 엔터: 그 순간의 좌표를 오른쪽 사이드에 기록 ----
+// 인식된 인물이 있으면 인물마다(초상 + x,y), 없으면 마우스 위치를 기록
+const savedEl = document.getElementById('saved');
+const marks = []; let recN = 0;
+function addRecord(label, x, y, srcCanvas) {
+  recN++;
+  const row = document.createElement('div'); row.className = 'rec';
+  const tx = document.createElement('div');
+  tx.innerHTML = `#${String(recN).padStart(3, '0')} ${clock(new Date())}<br>${label} x ${x.toFixed(0)}  y ${y.toFixed(0)}`;
+  row.append(tx);
+  if (srcCanvas) {
+    const c = document.createElement('canvas'); c.width = c.height = 48;
+    bitmapify(srcCanvas, c, 24); // 저장 기록의 초상도 비트맵
+    row.append(c);
+  }
+  savedEl.prepend(row);
+  while (savedEl.children.length > 12) savedEl.lastChild.remove();
+  marks.push({ x, y, n: recN });
+  if (marks.length > 40) marks.shift();
+}
+addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.repeat) return;
+  const act = tracks.filter(t => t.active);
+  if (act.length) act.forEach(t => addRecord(`P${pad(t.id)}`, t.x, t.y, t.hasFace ? t.pc : null));
+  else if (mouse) addRecord('MOUSE', mouse.x, mouse.y, null);
+  else say('기록할 좌표가 없어요 (카메라를 켜서 인물을 인식시키거나 마우스를 화면 위에 두세요)');
+});
+
+camBtn.addEventListener('click', () => camOn ? stopCam() : startCam());
+
+function loop(now) {
+  if (camOn && now - lastDet > 66) { lastDet = now; detect(now); } // 약 15회/초
+  step(); draw(); requestAnimationFrame(loop);
+}
+resize();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

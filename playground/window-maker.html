@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Window Maker</title>
+<style>
+:root{--bg:#ececee;--panel:#fff;--ink:#222;--mute:#777;--line:#d8d8dc;--acc:#e06bc4}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1c1f;--panel:#2a2a2e;--ink:#eee;--mute:#999;--line:#3c3c42}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1.4 -apple-system,"Apple SD Gothic Neo",sans-serif}
+.app{display:flex;height:100%}
+aside{width:290px;flex:none;background:var(--panel);border-right:1px solid var(--line);padding:16px;overflow:auto}
+h1{font-size:15px;margin:0 0 12px}
+h2{font-size:11px;letter-spacing:.06em;color:var(--mute);margin:18px 0 8px;text-transform:uppercase}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.row label{width:76px;flex:none;color:var(--mute)}
+.row input[type=number],.row input[type=text]{width:100%;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink)}
+.row input[type=range]{width:100%}
+.row input[type=color]{width:44px;height:28px;border:1px solid var(--line);border-radius:6px;padding:0;background:none;flex:none}
+.sw{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 0 84px}
+.sw i{width:22px;height:22px;border-radius:50%;border:1px solid rgba(0,0,0,.2);cursor:pointer}
+button{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);cursor:pointer;font:inherit}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button:hover{filter:brightness(.95)}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+main{flex:1;position:relative;min-width:0}
+canvas#stage{position:absolute;inset:0;width:100%;height:100%;display:block;
+background:conic-gradient(#e4e4e6 25%,#f2f2f4 0 50%,#e4e4e6 0 75%,#f2f2f4 0) 0 0/20px 20px}
+#hint{position:absolute;left:12px;bottom:10px;color:#666;background:rgba(255,255,255,.85);padding:4px 9px;border-radius:6px;font-size:12px;pointer-events:none}
+#drop{position:absolute;inset:10px;border:2px dashed var(--acc);border-radius:12px;display:none;align-items:center;justify-content:center;font-size:18px;color:var(--acc);background:rgba(224,107,196,.08);pointer-events:none}
+@media(max-width:700px){.app{flex-direction:column}aside{width:100%;height:46%;border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <h1>🪟 Window Maker</h1>
+  <div class="btns" style="margin:0 0 10px"><button id="undo" title="뒤로 (Cmd+Z)">↶ 뒤로</button><button id="redo" title="앞으로 (Cmd+Shift+Z)">↷ 앞으로</button><button id="reset">리셋</button></div>
+  <div class="btns" style="margin:0 0 10px"><button id="addw" class="p">+ 창 추가</button><button id="delw">선택 삭제 (Space)</button></div>
+  <div class="row"><label>가로 px</label><input type="number" id="w" min="60" max="4000" value="420"></div>
+  <div class="row"><label>세로 px</label><input type="number" id="h" min="40" max="4000" value="260"></div>
+  <div class="row"><label>제목</label><input type="text" id="title" value="Untitled - Notepad"></div>
+
+  <h2>색상</h2>
+  <div class="row"><label>틀 색</label><input type="color" id="frame" value="#f0b4ec"></div>
+  <div class="sw" id="sw"></div>
+  <div class="row"><label>내부 색</label><input type="color" id="client" value="#f8f8f8"></div>
+  <div class="row"><label>내부 투명</label><input type="range" id="calpha" min="0" max="100" value="0"></div>
+  <div class="row"><label>글자 색</label><input type="color" id="tcolor" value="#1a1a1a"></div>
+
+  <h2>모양</h2>
+  <div class="row"><label>타이틀 높이</label><input type="range" id="tb" min="20" max="80" value="40"></div>
+  <div class="row"><label>테두리 굵기</label><input type="range" id="bd" min="2" max="30" value="8"></div>
+  <div class="row"><label>모서리</label><input type="range" id="rad" min="0" max="30" value="9"></div>
+  <div class="row"><label>버튼 크기</label><input type="range" id="bs" min="50" max="160" value="100"></div>
+  <div class="row"><label>글자 크기</label><input type="range" id="fs" min="9" max="36" value="16"></div>
+  <div class="row"><label></label><span><label style="width:auto"><input type="checkbox" id="btn" checked> 버튼</label> &nbsp; <label style="width:auto"><input type="checkbox" id="icon" checked> 아이콘</label></span></div>
+
+  <h2>이미지에 대보기</h2>
+  <div class="row"><label>창 불투명도</label><input type="range" id="prev" min="15" max="100" value="100"></div>
+  <div class="row"><label>이미지 크기</label><input type="range" id="isz" min="5" max="300" value="100"></div>
+  <div class="btns"><button id="load">이미지 불러오기</button><button id="clr">이미지 지우기</button><button id="fit">화면 맞춤</button></div>
+  <input type="file" id="file" accept="image/*" hidden>
+
+  <h2>저장 (선택한 창만)</h2>
+  <div class="row"><label>배율</label><select id="scale"><option value="1">1x</option><option value="2" selected>2x</option><option value="3">3x</option></select></div>
+  <div class="btns"><button class="p" id="save">PNG 저장</button><button id="copy">복사</button></div>
+</aside>
+<main id="main">
+  <canvas id="stage"></canvas>
+  <input id="ted" type="text" style="display:none;position:absolute;z-index:5;border:1px solid #e06bc4;border-radius:4px;background:rgba(255,255,255,.85);color:#111;padding:0 4px;outline:none;font-family:'Segoe UI','Apple SD Gothic Neo',sans-serif">
+  <div id="drop">이미지를 여기에 놓으세요</div>
+  <div id="hint">이미지 드래그 앤 드롭 / 제목 클릭: 텍스트 수정 / 창 드래그: 이동 / Alt+드래그: 복제 / Space: 삭제 / 모서리: 크기 / 이미지 클릭: 이미지 이동/크기 / 빈 곳 드래그: 화면 이동 / 휠: 확대</div>
+</main>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const STYLE=['title','frame','client','calpha','tcolor','tb','bd','rad','bs','fs','btn','icon'];
+let wins=[],P=null,nid=1;
+const readCtl=el=>el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;
+function readStyle(){const o={};STYLE.forEach(id=>o[id]=readCtl($(id)));return o}
+function mkWin(x,y,w,h,st){return{id:nid++,x,y,w,h,s:st||readStyle()}}
+wins=[mkWin(60,60,420,260)];P=wins[0];
+let img=null, IMG={x:0,y:0,w:0,h:0}, sel='win', view={s:1,x:0,y:0};
+const stage=$('stage'), sc=stage.getContext('2d');
+
+function mix(hex,t,to){ // blend hex toward to (0..255)
+  const n=parseInt(hex.slice(1),16),c=[n>>16&255,n>>8&255,n&255].map(v=>Math.round(v+(to-v)*t));
+  return `rgb(${c})`;
+}
+function rgba(hex,a){const n=parseInt(hex.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
+function rr(c,x,y,w,h,r){r=Math.min(r,w/2,h/2);c.beginPath();c.roundRect(x,y,w,h,r)}
+
+function opts(win=P){const s=win.s;return{w:win.w,h:win.h,title:s.title,frame:s.frame,client:s.client,
+  calpha:s.calpha/100,tcolor:s.tcolor,tb:s.tb,bd:s.bd,rad:s.rad,bs:s.bs/100,fs:s.fs,btn:s.btn,icon:s.icon}}
+
+function drawWindow(c,o){
+  const {w,h,frame,tb,bd,rad}=o;
+  c.save();
+  // frame body
+  rr(c,0,0,w,h,rad);c.save();c.clip();
+  let g=c.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,mix(frame,.55,255));g.addColorStop(Math.min(.5,tb*2/h),mix(frame,.25,255));g.addColorStop(1,frame);
+  c.fillStyle=g;c.fillRect(0,0,w,h);
+  // soft gloss streak on titlebar
+  g=c.createLinearGradient(0,0,w,tb);
+  g.addColorStop(0,'rgba(255,255,255,.35)');g.addColorStop(.45,'rgba(255,255,255,0)');g.addColorStop(.7,'rgba(255,255,255,.25)');g.addColorStop(1,'rgba(255,255,255,0)');
+  c.fillStyle=g;c.fillRect(0,0,w,tb);
+  // client hole
+  const cx=bd,cy=tb,cw=w-bd*2,ch=h-tb-bd;
+  if(cw>0&&ch>0){
+    c.globalCompositeOperation='destination-out';c.fillStyle='#000';c.fillRect(cx,cy,cw,ch);
+    c.globalCompositeOperation='source-over';
+    if(o.calpha>0){c.fillStyle=rgba(o.client,o.calpha);c.fillRect(cx,cy,cw,ch)}
+  }
+  c.restore();
+  // outlines
+  if(cw>0&&ch>0){c.strokeStyle='rgba(0,0,0,.5)';c.lineWidth=1;c.strokeRect(cx-.5,cy-.5,cw+1,ch+1)}
+  rr(c,.5,.5,w-1,h-1,rad);c.strokeStyle='rgba(40,30,45,.85)';c.lineWidth=1;c.stroke();
+  rr(c,1.5,1.5,w-3,h-3,Math.max(0,rad-1));c.strokeStyle='rgba(255,255,255,.65)';c.stroke();
+  // icon
+  let tx=bd+6;
+  if(o.icon){const s=Math.min(tb-12,28),ix=bd+4,iy=(tb-s)/2+1;drawIcon(c,ix,iy,s);tx=ix+s+6}
+  // title
+  c.font=`${o.fs}px "Segoe UI","Apple SD Gothic Neo",sans-serif`;c.textBaseline='middle';
+  c.shadowColor='rgba(255,255,255,.9)';c.shadowBlur=Math.max(4,o.fs*.5);c.fillStyle=o.tcolor;
+  c.fillText(o.title,tx,tb/2+1);c.shadowBlur=0;c.shadowColor='transparent';
+  // buttons
+  if(o.btn)drawButtons(c,o);
+  c.restore();
+}
+
+function drawIcon(c,x,y,s){
+  c.save();c.translate(x,y);c.scale(s/28,s/28);
+  c.fillStyle='#e8f4fa';c.strokeStyle='#4a7a96';c.lineWidth=1.4;
+  c.beginPath();c.roundRect(4,3,19,23,2);c.fill();c.stroke();
+  c.fillStyle='#5aa0c8';c.fillRect(4,3,19,5);
+  c.strokeStyle='#9bc3d8';c.lineWidth=1;
+  for(let i=0;i<4;i++){c.beginPath();c.moveTo(7,12+i*3.5);c.lineTo(20,12+i*3.5);c.stroke()}
+  c.restore();
+}
+
+function drawButtons(c,o){
+  const u=o.bs*Math.min(1,o.tb/40), H=Math.min(o.tb-8,22*u), top=1;
+  const ws=[29*u,27*u,47*u], total=ws[0]+ws[1]+ws[2], x0=o.w-o.bd-total-2;
+  const rBot=Math.min(8*u,H/2);
+  // group shell
+  const path=(x,w,l,r)=>{c.beginPath();c.roundRect(x,top,w,H,[0,r?0:0,r?rBot:0,l?rBot:0])};
+  let x=x0;
+  const kinds=['min','max','close'];
+  kinds.forEach((k,i)=>{
+    const w=ws[i],l=i===0,r=i===2;
+    c.save();
+    c.beginPath();c.roundRect(x,top,w,H,[0,r?rBot*.6:0,r?rBot:0,l?rBot:0]);c.clip();
+    const g=c.createLinearGradient(0,top,0,top+H);
+    if(k==='close'){g.addColorStop(0,'#e8a090');g.addColorStop(.48,'#c8503c');g.addColorStop(.52,'#a82814');g.addColorStop(1,'#d86a50')}
+    else{g.addColorStop(0,'#eef0f6');g.addColorStop(.48,'#c4c8d8');g.addColorStop(.52,'#9aa0b8');g.addColorStop(1,'#d0d4e4')}
+    c.fillStyle=g;c.fillRect(x,top,w,H);
+    c.fillStyle='rgba(255,255,255,.35)';c.fillRect(x,top,w,H*.45);
+    c.restore();
+    c.beginPath();c.roundRect(x+.5,top+.5,w-1,H-1,[0,r?rBot*.6:0,r?rBot:0,l?rBot:0]);
+    c.strokeStyle='rgba(30,30,45,.75)';c.lineWidth=1;c.stroke();
+    // glyph
+    const cx=x+w/2,cy=top+H/2;
+    c.save();c.shadowColor='rgba(0,0,0,.5)';c.shadowBlur=2*u;c.shadowOffsetY=1;
+    c.strokeStyle=c.fillStyle='#fff';c.lineWidth=Math.max(1.5,2*u);
+    if(k==='min'){c.fillRect(cx-5*u,cy+2*u,10*u,3.5*u)}
+    else if(k==='max'){c.strokeRect(cx-5*u,cy-4*u,10*u,8*u);c.lineWidth=Math.max(1.5,3*u);c.beginPath();c.moveTo(cx-5*u,cy-3*u);c.lineTo(cx+5*u,cy-3*u);c.stroke()}
+    else{c.lineWidth=Math.max(2,3*u);c.lineCap='round';c.beginPath();c.moveTo(cx-5*u,cy-4*u);c.lineTo(cx+5*u,cy+4*u);c.moveTo(cx+5*u,cy-4*u);c.lineTo(cx-5*u,cy+4*u);c.stroke()}
+    c.restore();
+    x+=w;
+  });
+}
+
+// ---------- stage ----------
+function resize(){
+  const r=stage.getBoundingClientRect(),d=devicePixelRatio||1;
+  stage.width=r.width*d;stage.height=r.height*d;render();
+}
+function render(){
+  const d=devicePixelRatio||1;
+  sc.setTransform(1,0,0,1,0,0);sc.clearRect(0,0,stage.width,stage.height);
+  sc.setTransform(d*view.s,0,0,d*view.s,d*view.x,d*view.y);
+  if(img){sc.imageSmoothingQuality='high';sc.drawImage(img,IMG.x,IMG.y,IMG.w,IMG.h)}
+  const k=Math.min(d*view.s,4),hs=7/view.s;
+  wins.forEach(W=>{
+    sc.save();sc.translate(W.x,W.y);sc.globalAlpha=$('prev').value/100;
+    const oc=document.createElement('canvas');
+    oc.width=Math.max(1,Math.ceil(W.w*k));oc.height=Math.max(1,Math.ceil(W.h*k));
+    const octx=oc.getContext('2d');octx.scale(k,k);drawWindow(octx,opts(W));
+    sc.drawImage(oc,0,0,W.w,W.h);sc.restore();
+  });
+  if(P){
+    sc.save();sc.translate(P.x,P.y);
+    sc.strokeStyle='#e06bc4';sc.lineWidth=1/view.s;sc.setLineDash([4/view.s,3/view.s]);
+    sc.strokeRect(-.5/view.s,-.5/view.s,P.w+1/view.s,P.h+1/view.s);sc.setLineDash([]);
+    sc.fillStyle='#fff';sc.lineWidth=1.5/view.s;
+    if(sel==='win')handles().forEach(([hx,hy])=>{sc.fillRect(hx-hs/2,hy-hs/2,hs,hs);sc.strokeRect(hx-hs/2,hy-hs/2,hs,hs)});
+    sc.restore();
+  }
+  if(img&&sel==='img'){
+    sc.save();sc.translate(IMG.x,IMG.y);sc.strokeStyle='#3b82f6';sc.lineWidth=1.5/view.s;sc.strokeRect(0,0,IMG.w,IMG.h);
+    sc.fillStyle='#fff';handles(IMG.w,IMG.h).forEach(([hx,hy])=>{sc.fillRect(hx-hs/2,hy-hs/2,hs,hs);sc.strokeRect(hx-hs/2,hy-hs/2,hs,hs)});
+    sc.restore();
+  }
+  if(P){
+    sc.setTransform(d,0,0,d,0,0);
+    const lx=view.x+P.x*view.s, ly=view.y+(P.y+P.h)*view.s+18;
+    const t=`${Math.round(P.w)} × ${Math.round(P.h)}`;
+    sc.font='12px -apple-system,sans-serif';const tw=sc.measureText(t).width;
+    sc.fillStyle='rgba(30,30,30,.8)';sc.beginPath();sc.roundRect(lx,ly-12,tw+12,20,5);sc.fill();
+    sc.fillStyle='#fff';sc.textBaseline='middle';sc.fillText(t,lx+6,ly-2);
+  }
+}
+function handles(w=P?P.w:0,h=P?P.h:0){return[[0,0],[w/2,0],[w,0],[w,h/2],[w,h],[w/2,h],[0,h],[0,h/2]]}
+const cursors=['nwse-resize','ns-resize','nesw-resize','ew-resize','nwse-resize','ns-resize','nesw-resize','ew-resize'];
+
+function toWorld(e){const r=stage.getBoundingClientRect();return[(e.clientX-r.left-view.x)/view.s,(e.clientY-r.top-view.y)/view.s]}
+function hitH(wx,wy,ox,oy,w,h,o){
+  const tol=9/view.s,hs=handles(w,h);
+  for(let i=0;i<8;i++)if(Math.abs(wx-ox-hs[i][0])<tol&&Math.abs(wy-oy-hs[i][1])<tol)return{t:'h',i,o};
+}
+function hit(e){
+  const [wx,wy]=toWorld(e);let k;
+  if(P&&sel==='win'&&(k=hitH(wx,wy,P.x,P.y,P.w,P.h,'win')))return k;
+  if(sel==='img'&&img&&(k=hitH(wx,wy,IMG.x,IMG.y,IMG.w,IMG.h,'img')))return k;
+  for(let i=wins.length-1;i>=0;i--){const W=wins[i];if(wx>=W.x&&wx<=W.x+W.w&&wy>=W.y&&wy<=W.y+W.h)return{t:'m',w:W}}
+  if(img&&wx>=IMG.x&&wx<=IMG.x+IMG.w&&wy>=IMG.y&&wy<=IMG.y+IMG.h)return{t:'im'};
+  return{t:'p'};
+}
+function titleRect(w=P){
+  const o=opts(w),s=Math.min(o.tb-12,28);
+  const x0=o.bd+(o.icon?4+s+6:6);
+  const u=o.bs*Math.min(1,o.tb/40);
+  const x1=o.btn?o.w-o.bd-(29+27+47)*u-8:o.w-o.bd-6;
+  return{x:x0,y:0,w:Math.max(40,x1-x0),h:o.tb};
+}
+function inTitle(e,w=P){
+  if(!w)return false;
+  const [wx,wy]=toWorld(e),t=titleRect(w),lx=wx-w.x,ly=wy-w.y;
+  return lx>=t.x&&lx<=t.x+t.w&&ly>=t.y&&ly<=t.y+t.h;
+}
+const ted=$('ted');
+function editTitle(){
+  if(!P)return;
+  const t=titleRect(),o=opts(),mr=$('main').getBoundingClientRect(),sr=stage.getBoundingClientRect();
+  const h=Math.min(t.h,o.fs*1.8)*view.s;
+  ted.style.display='block';
+  ted.style.left=(view.x+(P.x+t.x-4)*view.s)+'px';
+  ted.style.top=(view.y+(P.y+t.h/2+1)*view.s-h/2)+'px';
+  ted.style.width=Math.max(120,t.w*view.s)+'px';
+  ted.style.height=h+'px';
+  ted.style.fontSize=(o.fs*view.s)+'px';
+  ted.value=P.s.title;ted.focus();ted.select();
+}
+function endEdit(){if(ted.style.display==='none')return;ted.style.display='none';if(P){P.s.title=ted.value;$('title').value=ted.value}render()}
+ted.addEventListener('input',()=>{if(P){P.s.title=ted.value;$('title').value=ted.value}render()});
+ted.addEventListener('blur',endEdit);
+ted.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();ted.blur()}});
+let drag=null;
+stage.addEventListener('pointerdown',e=>{
+  stage.setPointerCapture(e.pointerId);
+  const k=hit(e),[wx,wy]=toWorld(e);
+  if(ted.style.display!=='none')ted.blur();
+  if(k.t==='m'){
+    let W=k.w;
+    if(e.altKey){W=mkWin(W.x,W.y,W.w,W.h,{...W.s});wins.push(W)}
+    selectWin(W);sel='win';
+  }else if(k.t==='im')sel='img';
+  drag={k,dup:e.altKey,sx:e.clientX,sy:e.clientY,wx,wy,P:P?{...P}:null,I:{...IMG},v:{...view}};
+  render();
+});
+stage.addEventListener('pointermove',e=>{
+  if(!drag){const k=hit(e);stage.style.cursor=k.t==='h'?cursors[k.i]:k.t==='m'?(inTitle(e,k.w)?'text':'move'):k.t==='im'?'move':'grab';return}
+  const [wx,wy]=toWorld(e);
+  const dx=wx-drag.wx,dy=wy-drag.wy,o=drag.P,k=drag.k;
+  if(k.t==='m'){P.x=o.x+dx;P.y=o.y+dy}
+  else if(k.t==='im'){IMG.x=drag.I.x+dx;IMG.y=drag.I.y+dy}
+  else if(k.t==='p'){view.x=drag.v.x+(e.clientX-drag.sx);view.y=drag.v.y+(e.clientY-drag.sy)}
+  else if(k.o==='img'){
+    const i=k.i,L=[0,6,7].includes(i),R=[2,3,4].includes(i),T=[0,1,2].includes(i),B=[4,5,6].includes(i),I=drag.I;
+    let f=1;
+    if(R||L)f=(I.w+(R?dx:-dx))/I.w;else f=(I.h+(B?dy:-dy))/I.h;
+    if((R||L)&&(T||B)){const f2=(I.h+(B?dy:-dy))/I.h;if(Math.abs(f2-1)>Math.abs(f-1))f=f2}
+    f=Math.max(.05,f);IMG.w=I.w*f;IMG.h=I.h*f;
+    IMG.x=L?I.x+I.w-IMG.w:(R?I.x:I.x+(I.w-IMG.w)/2);
+    IMG.y=T?I.y+I.h-IMG.h:(B?I.y:I.y+(I.h-IMG.h)/2);
+    syncIsz();
+  }
+  else{
+    const i=k.i,L=[0,6,7].includes(i),R=[2,3,4].includes(i),T=[0,1,2].includes(i),B=[4,5,6].includes(i);
+    let x=o.x,y=o.y,w=o.w,h=o.h;
+    if(R)w=o.w+dx;if(L){w=o.w-dx;x=o.x+dx}
+    if(B)h=o.h+dy;if(T){h=o.h-dy;y=o.y+dy}
+    if(w<60){if(L)x=o.x+o.w-60;w=60}
+    if(h<40){if(T)y=o.y+o.h-40;h=40}
+    P.x=x;P.y=y;P.w=Math.round(w);P.h=Math.round(h);
+    $('w').value=P.w;$('h').value=P.h;
+  }
+  render();
+});
+stage.addEventListener('pointerup',e=>{
+  if(drag&&drag.k.t==='m'&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<4&&!drag.dup&&inTitle(e)){drag=null;setTimeout(editTitle,0);return}
+  drag=null});
+stage.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const r=stage.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  const f=Math.exp(-e.deltaY*.0015),ns=Math.min(8,Math.max(.1,view.s*f));
+  view.x=mx-(mx-view.x)*ns/view.s;view.y=my-(my-view.y)*ns/view.s;view.s=ns;render();
+},{passive:false});
+
+function fit(){
+  const r=stage.getBoundingClientRect();
+  let bw=800,bh=500;
+  if(img){bw=IMG.w;bh=IMG.h}
+  else if(wins.length){bw=Math.max(...wins.map(a=>a.x+a.w))+Math.min(...wins.map(a=>a.x));bh=Math.max(...wins.map(a=>a.y+a.h))+Math.min(...wins.map(a=>a.y))}
+  view.s=Math.min((r.width-40)/bw,(r.height-40)/bh,img?4:2);
+  view.x=(r.width-bw*view.s)/2;view.y=(r.height-bh*view.s)/2;render();
+}
+
+// ---------- image load ----------
+function loadFile(f){
+  if(!f||!f.type.startsWith('image/'))return;
+  const im=new Image();im.onload=()=>{
+    img=im;IMG={x:0,y:0,w:im.width,h:im.height};sel='win';syncIsz();
+    // place window at image center, sized to ~half if first time
+    if(P){P.x=Math.round(im.width*.1);P.y=Math.round(im.height*.1)}
+    fit();
+  };im.src=URL.createObjectURL(f);
+}
+const drop=$('drop');
+['dragenter','dragover'].forEach(t=>window.addEventListener(t,e=>{e.preventDefault();drop.style.display='flex'}));
+['dragleave','drop'].forEach(t=>window.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||e.relatedTarget===null)drop.style.display='none'}));
+window.addEventListener('drop',e=>loadFile(e.dataTransfer.files[0]));
+window.addEventListener('paste',e=>{const it=[...e.clipboardData.items].find(i=>i.type.startsWith('image/'));if(it)loadFile(it.getAsFile())});
+$('load').onclick=()=>$('file').click();
+$('file').onchange=e=>loadFile(e.target.files[0]);
+$('clr').onclick=()=>{img=null;fit()};
+$('fit').onclick=fit;
+
+// ---------- controls ----------
+['w','h'].forEach(id=>$(id).addEventListener('input',()=>{
+  if(!P)return;P.w=Math.max(60,+$('w').value||60);P.h=Math.max(40,+$('h').value||40);render()}));
+document.querySelectorAll('aside input,aside select').forEach(el=>{
+  if(['w','h','file','isz'].includes(el.id))return;
+  el.addEventListener('input',()=>{if(P&&STYLE.includes(el.id))P.s[el.id]=readCtl(el);render()})});
+function syncControls(){
+  if(!P)return;
+  STYLE.forEach(id=>{const el=$(id),v=P.s[id];if(el.type==='checkbox')el.checked=v;else el.value=v});
+  $('w').value=P.w;$('h').value=P.h;
+}
+function selectWin(W){wins=wins.filter(a=>a!==W);wins.push(W);P=W;syncControls()}
+function delSel(){if(!P)return;wins=wins.filter(a=>a!==P);P=wins[wins.length-1]||null;syncControls();render();commit()}
+function addWin(){
+  const r=stage.getBoundingClientRect(),w=P?P.w:420,h=P?P.h:260;
+  const W=mkWin(Math.round((r.width/2-view.x)/view.s-w/2+(wins.length%5)*20),Math.round((r.height/2-view.y)/view.s-h/2+(wins.length%5)*20),w,h,P?{...P.s}:null);
+  wins.push(W);selectWin(W);sel='win';render();commit()}
+$('addw').onclick=addWin;$('delw').onclick=delSel;
+const sw=$('sw');
+['#f0b4ec','#9cc7f2','#a8e0b4','#f7d77a','#f4a0a0','#c4b0f0','#b8b8c0','#3a3a44'].forEach(c=>{
+  const i=document.createElement('i');i.style.background=c;
+  i.onclick=()=>{$('frame').value=c;$('tcolor').value=c==='#3a3a44'?'#ffffff':'#1a1a1a';if(P){P.s.frame=$('frame').value;P.s.tcolor=$('tcolor').value}render();commit()};sw.appendChild(i)});
+
+// ---------- export ----------
+function makeCanvas(){
+  if(!P)return null;
+  const s=+$('scale').value,cv=document.createElement('canvas');
+  cv.width=P.w*s;cv.height=P.h*s;const c=cv.getContext('2d');c.scale(s,s);drawWindow(c,opts(P));return cv}
+$('save').onclick=()=>{const cv=makeCanvas();if(!cv)return;const n=`window_${P.w}x${P.h}.png`;cv.toBlob(b=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click()})};
+$('copy').onclick=()=>{const cv=makeCanvas();if(!cv)return;cv.toBlob(async b=>{
+  try{await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);$('copy').textContent='복사됨 ✓'}
+  catch{$('copy').textContent='복사 실패'}
+  setTimeout(()=>$('copy').textContent='복사',1400)})};
+
+function syncIsz(){if(img)$('isz').value=Math.round(IMG.w/img.width*100)}
+$('isz').addEventListener('input',()=>{
+  if(!img)return;const f=$('isz').value/100*img.width/IMG.w,cx=IMG.x+IMG.w/2,cy=IMG.y+IMG.h/2;
+  IMG.w*=f;IMG.h*=f;IMG.x=cx-IMG.w/2;IMG.y=cy-IMG.h/2;render()});
+// ---------- history ----------
+function snap(){return JSON.stringify([...wins].sort((a,b)=>a.id-b.id))}
+function applySnap(j){const pid=P&&P.id;wins=JSON.parse(j);P=wins.find(a=>a.id===pid)||wins[wins.length-1]||null;syncControls();render()}
+const DEF=snap();let hist=[DEF],hi=0;
+function upd(){$('undo').disabled=hi<=0;$('redo').disabled=hi>=hist.length-1;
+  [$('undo'),$('redo')].forEach(b=>b.style.opacity=b.disabled?.4:1)}
+function commit(){const j=snap();if(j===hist[hi])return;hist=hist.slice(0,hi+1);hist.push(j);if(hist.length>200)hist.shift();hi=hist.length-1;upd()}
+function go(d){const n=hi+d;if(n<0||n>=hist.length)return;hi=n;applySnap(hist[hi]);upd()}
+$('undo').onclick=()=>go(-1);$('redo').onclick=()=>go(1);
+$('reset').onclick=()=>{applySnap(DEF);commit()};
+document.querySelector('aside').addEventListener('change',()=>commit());
+stage.addEventListener('pointerup',()=>setTimeout(commit,0));
+ted.addEventListener('blur',()=>setTimeout(commit,0));
+addEventListener('keydown',e=>{
+  const t=e.target;if(t.tagName==='INPUT'&&(t.type==='text'||t.type==='number'))return;
+  if(e.code==='Space'){e.preventDefault();if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();if(!e.repeat)delSel();return}
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();go(e.shiftKey?1:-1)}
+  else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='y'){e.preventDefault();go(1)}
+});
+upd();
+addEventListener('resize',resize);
+resize();fit();
+</script>
+</body>
+</html>

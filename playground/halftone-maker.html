@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>하프톤 메이커</title>
+<style>
+  :root {
+    --bg: #1e1e1e; --panel: #2a2a2a; --line: #3a3a3a; --text: #eaeaea; --muted: #9a9a9a;
+    --accent: #F0B899;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif; }
+  .app { display: grid; grid-template-columns: 300px 1fr; height: 100%; }
+  aside { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; padding: 16px; }
+  h1 { font-size: 15px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 12px; margin-bottom: 14px; }
+  .sec { border-top: 1px solid var(--line); padding: 12px 0; }
+  .sec-title { font-size: 11px; letter-spacing: .04em; color: var(--muted); margin-bottom: 8px; }
+  .row { margin-bottom: 10px; }
+  .row label { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .row label span.v { color: var(--muted); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  select, input[type=text] { width: 100%; background: #1f1f1f; color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 8px; font: inherit; }
+  .color-row { display: flex; gap: 8px; align-items: center; }
+  input[type=color] { width: 36px; height: 30px; border: 1px solid var(--line); border-radius: 6px; background: none; padding: 0; cursor: pointer; }
+  .swatches { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .sw { width: 20px; height: 20px; border-radius: 50%; border: 1px solid #0006; cursor: pointer; }
+  .check { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; cursor: pointer; }
+  .shapes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .shape-btn { background: #1f1f1f; border: 1px solid var(--line); border-radius: 6px; padding: 6px 0; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--muted); font-size: 11px; }
+  .shape-btn svg { width: 18px; height: 18px; fill: var(--text); }
+  .shape-btn.on { border-color: var(--accent); color: var(--text); }
+  button.primary { width: 100%; background: var(--accent); color: #2a1a10; border: 0; border-radius: 8px;
+    padding: 10px; font: 600 14px inherit; font-family: inherit; cursor: pointer; }
+  button.ghost { width: 100%; background: none; color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px; font-family: inherit; cursor: pointer; margin-top: 6px; }
+  main { position: relative; display: flex; flex-direction: column; min-width: 0; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px;
+    border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; gap: 12px; }
+  .stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; min-height: 0; }
+  #preview { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; border-radius: 10px; }
+  #preview svg { max-width: 100%; max-height: 100%; width: auto; height: auto; }
+  .checker { background-color: #5e5e5e; }
+  .drop { position: absolute; inset: 0; background: #F0B89933; border: 3px dashed var(--accent); display: none;
+    align-items: center; justify-content: center; font-size: 20px; font-weight: 600; pointer-events: none; }
+  .drop.show { display: flex; }
+  .hidden { display: none !important; }
+  .msg { color: #ffb4a0; font-size: 12px; }
+  @media (max-width: 760px) { .app { grid-template-columns: 1fr; grid-template-rows: auto 60vh; } aside { order: 2; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <h1>하프톤 메이커</h1>
+    <div class="sub">SVG, AI, PDF, PNG 파일을 오른쪽에 끌어다 놓으세요.</div>
+
+    <div class="sec">
+      <button class="ghost" id="pickBtn" style="margin-top:0">파일 열기</button>
+      <input type="file" id="file" accept=".svg,.ai,.pdf,.png,.jpg,.jpeg,.webp" class="hidden">
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="ignoreWhite" checked> 흰 배경은 모양에서 제외</label>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">도형 직접 만들기</div>
+      <div class="row"><select id="mkShape">
+        <option value="square">네모</option><option value="rounded">둥근 네모</option>
+        <option value="circle">원 / 타원</option><option value="heart">하트</option>
+        <option value="star">별</option><option value="triangle">삼각형</option>
+        <option value="diamond">마름모</option><option value="hexagon">육각형</option>
+        <option value="cross">십자</option>
+      </select></div>
+      <div class="row" style="display:flex;gap:8px;align-items:center">
+        <input type="number" id="mkW" min="10" step="10" value="1000" style="width:100%;background:#1f1f1f;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px">
+        <span>×</span>
+        <input type="number" id="mkH" min="10" step="10" value="1000" style="width:100%;background:#1f1f1f;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px">
+      </div>
+      <div class="row" id="mkRRow"><label>모서리 둥글기 <span class="v" id="mkRV"></span></label><input type="range" id="mkR" min="0" max="50" value="20"></div>
+      <button class="ghost" id="mkGo" style="margin-top:6px">이 도형으로 만들기</button>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">색상</div>
+      <div class="row">
+        <label>점 색</label>
+        <div class="color-row"><input type="color" id="color" value="#F0B899"><input type="text" id="colorHex" value="#F0B899"></div>
+        <div class="swatches" id="swatches"></div>
+      </div>
+      <div class="row">
+        <label class="check" style="margin-bottom:4px"><input type="checkbox" id="bgOn"> 배경색 넣기</label>
+        <div class="color-row"><input type="color" id="bg" value="#C9D69A"><input type="text" id="bgHex" value="#C9D69A"></div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">점 모양</div>
+      <div class="shapes" id="shapes"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">크기</div>
+      <div class="row"><label>점 크기 (최대) <span class="v" id="maxV"></span></label><input type="range" id="max" min="3" max="150" value="25"></div>
+      <div class="row"><label>간격 <span class="v" id="gapV"></span></label><input type="range" id="gap" min="4" max="150" value="18"></div>
+      <div class="row"><label>최소 크기 <span class="v" id="minV"></span></label><input type="range" id="min" min="0" max="100" value="0"></div>
+      <div class="row"><label>각도 <span class="v" id="angleV"></span></label><input type="range" id="angle" min="0" max="90" value="45"></div>
+      <label class="check"><input type="checkbox" id="noCut" checked> 경계에서 점이 잘리지 않게</label>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">크기 변화</div>
+      <div class="row">
+        <select id="mode">
+          <option value="edge">가장자리로 갈수록 작게</option>
+          <option value="radial">중심에서 원형으로</option>
+          <option value="linear">한 방향으로 (선형)</option>
+          <option value="luma">원본 명암 따라</option>
+          <option value="flat">모두 같은 크기</option>
+        </select>
+      </div>
+      <div class="row" data-for="edge"><label>페이드 범위 <span class="v" id="fadeV"></span></label><input type="range" id="fade" min="5" max="100" value="100"></div>
+      <div class="row" data-for="radial"><label>중심 X <span class="v" id="cxV"></span></label><input type="range" id="cx" min="0" max="100" value="50"></div>
+      <div class="row" data-for="radial"><label>중심 Y <span class="v" id="cyV"></span></label><input type="range" id="cy" min="0" max="100" value="50"></div>
+      <div class="row" data-for="linear"><label>방향 <span class="v" id="dirV"></span></label><input type="range" id="dir" min="0" max="359" value="90"></div>
+      <div class="row" data-notfor="flat"><label>변화 곡선 <span class="v" id="gammaV"></span></label><input type="range" id="gamma" min="20" max="300" value="60"></div>
+      <label class="check" data-notfor="flat"><input type="checkbox" id="invert"> 반전</label>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">캔버스 크기</div>
+      <div class="row" style="display:flex;gap:8px;align-items:center">
+        <input type="number" id="outW" min="1" step="1" style="width:100%;background:#1f1f1f;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px">
+        <span>×</span>
+        <input type="number" id="outH" min="1" step="1" style="width:100%;background:#1f1f1f;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px">
+      </div>
+      <div class="row" style="margin-top:6px"><select id="outUnit"><option value="px">px</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></div>
+      <label class="check"><input type="checkbox" id="outLock" checked> 비율 고정</label>
+      <button class="ghost" id="outReset" style="margin-top:6px">원본 크기로</button>
+      <div class="sub" style="margin-top:6px">비율을 풀고 가로세로를 다르게 하면 모양은 가운데에 맞춰 넣고 남는 곳은 빈 캔버스(배경색 포함)로 채워요.</div>
+    </div>
+
+    <div class="sec">
+      <button class="primary" id="dl">SVG 다운로드</button>
+      <button class="ghost" id="reset">설정 초기화</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar"><span id="fname">예시: 원</span><span id="stats"></span></div>
+    <div class="stage"><div id="preview" class="checker"></div></div>
+    <div class="drop" id="drop">여기에 놓으세요</div>
+  </main>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const WORK = 1000, M = 3;
+  let src = null;   // {w, h, name, canvas}
+  let ana = null;   // analysis
+  let shape = 'circle';
+  let lastSvg = '';
+
+  const SHAPES = {
+    circle:  { label: '원',     icon: '<circle cx="10" cy="10" r="7"/>' },
+    square:  { label: '사각',   icon: '<rect x="4" y="4" width="12" height="12"/>' },
+    diamond: { label: '마름모', icon: '<path d="M10 2L18 10L10 18L2 10Z"/>' },
+    triangle:{ label: '삼각',   icon: '<path d="M10 3L18 17H2Z"/>' },
+    hexagon: { label: '육각',   icon: '<path d="M10 2L17 6V14L10 18L3 14V6Z"/>' },
+    star:    { label: '별',     icon: '<path d="M10 2l2.4 5.2 5.6.6-4.2 3.8 1.2 5.6L10 14.4 5 17.2l1.2-5.6L2 7.8l5.6-.6z"/>' },
+    cross:   { label: '십자',   icon: '<path d="M8 2h4v6h6v4h-6v6H8v-6H2V8h6z"/>' },
+    xmark:   { label: 'X자',    icon: '<path d="M8 2h4v6h6v4h-6v6H8v-6H2V8h6z" transform="rotate(45 10 10)"/>' },
+    line:    { label: '선',     icon: '<rect x="1" y="7" width="18" height="6"/>' },
+  };
+  const SWATCHES = ['#F0B899', '#E8775A', '#F2C14E', '#7FB685', '#4A7BD0', '#2B2B2B', '#FFFFFF'];
+  const DEFAULTS = { max: 25, gap: 18, min: 0, angle: 45, fade: 100, cx: 50, cy: 50, dir: 90, gamma: 60 };
+
+  // ---------- UI setup ----------
+  const shapesEl = $('shapes');
+  for (const [k, s] of Object.entries(SHAPES)) {
+    const b = document.createElement('button');
+    b.className = 'shape-btn' + (k === shape ? ' on' : '');
+    b.innerHTML = `<svg viewBox="0 0 20 20">${s.icon}</svg>${s.label}`;
+    b.onclick = () => { shape = k; [...shapesEl.children].forEach(c => c.classList.remove('on')); b.classList.add('on'); schedule(); };
+    shapesEl.appendChild(b);
+  }
+  for (const c of SWATCHES) {
+    const d = document.createElement('div'); d.className = 'sw'; d.style.background = c; d.title = c;
+    d.onclick = () => { $('color').value = c; $('colorHex').value = c; schedule(); };
+    $('swatches').appendChild(d);
+  }
+  const fmtV = {
+    max: v => '', gap: v => '', min: v => v + '%', angle: v => v + '°', fade: v => v + '%',
+    cx: v => v + '%', cy: v => v + '%', dir: v => v + '°', gamma: v => (v / 100).toFixed(2),
+  };
+  function syncLabels() { for (const k in fmtV) $(k + 'V').textContent = fmtV[k](+$(k).value); }
+  function syncMode() {
+    const m = $('mode').value;
+    document.querySelectorAll('[data-for]').forEach(el => el.classList.toggle('hidden', el.dataset.for !== m));
+    document.querySelectorAll('[data-notfor]').forEach(el => el.classList.toggle('hidden', el.dataset.notfor === m));
+  }
+  document.querySelectorAll('aside input, aside select').forEach(el => {
+    if (el.id === 'file') return;
+    el.addEventListener('input', () => {
+      if (el.id === 'colorHex' && /^#[0-9a-f]{6}$/i.test(el.value)) $('color').value = el.value;
+      if (el.id === 'color') $('colorHex').value = el.value.toUpperCase();
+      if (el.id === 'bgHex' && /^#[0-9a-f]{6}$/i.test(el.value)) $('bg').value = el.value;
+      if (el.id === 'bg') $('bgHex').value = el.value.toUpperCase();
+      if (el.id === 'ignoreWhite') { if (src) analyze(); }
+      syncLabels(); syncMode(); schedule();
+    });
+  });
+  $('reset').onclick = () => {
+    for (const k in DEFAULTS) $(k).value = DEFAULTS[k];
+    $('mode').value = 'edge'; $('invert').checked = false; $('noCut').checked = true;
+    syncLabels(); syncMode(); schedule();
+  };
+  $('pickBtn').onclick = () => $('file').click();
+  $('file').onchange = e => e.target.files[0] && loadFile(e.target.files[0]);
+
+  // drag & drop
+  let dragDepth = 0;
+  window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; $('drop').classList.add('show'); });
+  window.addEventListener('dragleave', e => { e.preventDefault(); if (--dragDepth <= 0) { dragDepth = 0; $('drop').classList.remove('show'); } });
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', e => {
+    e.preventDefault(); dragDepth = 0; $('drop').classList.remove('show');
+    const f = e.dataTransfer.files[0]; if (f) loadFile(f);
+  });
+
+  // ---------- loading ----------
+  function setStatus(t, err) { $('stats').innerHTML = err ? `<span class="msg">${t}</span>` : t; }
+
+  async function loadFile(file) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    setStatus('불러오는 중...');
+    try {
+      if (ext === 'svg') await loadSvgText(await file.text(), file.name);
+      else if (ext === 'ai' || ext === 'pdf') await loadPdf(await file.arrayBuffer(), file.name);
+      else await loadImageUrl(URL.createObjectURL(file), file.name);
+    } catch (err) {
+      console.error(err);
+      setStatus(ext === 'ai'
+        ? 'AI 파일을 읽지 못했어요. 일러에서 저장할 때 "PDF 호환 파일 만들기"를 켜거나 SVG로 저장해서 넣어주세요.'
+        : '파일을 읽지 못했어요: ' + err.message, true);
+    }
+  }
+
+  function loadSvgText(text, name) {
+    const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+    const svg = doc.documentElement;
+    if (svg.nodeName.toLowerCase() !== 'svg') throw new Error('SVG 형식이 아니에요');
+    let w = parseFloat(svg.getAttribute('width')), h = parseFloat(svg.getAttribute('height'));
+    const vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+    if (vb.length === 4 && vb.every(isFinite)) {
+      if (!(w > 0) || !(h > 0) || /%/.test(svg.getAttribute('width') || '')) { w = vb[2]; h = vb[3]; }
+    }
+    if (!(w > 0) || !(h > 0)) { w = 512; h = 512; }
+    svg.setAttribute('width', w); svg.setAttribute('height', h);
+    const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' });
+    return loadImageUrl(URL.createObjectURL(blob), name, w, h);
+  }
+
+  function loadImageUrl(url, name, w, h) {
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => {
+        w = w || img.naturalWidth; h = h || img.naturalHeight;
+        const { cv, k } = makeWork(w, h);
+        cv.getContext('2d').drawImage(img, M, M, w * k, h * k);
+        URL.revokeObjectURL(url);
+        setSource({ w, h, k, name, canvas: cv }); res();
+      };
+      img.onerror = () => rej(new Error('이미지를 열 수 없어요'));
+      img.src = url;
+    });
+  }
+
+  let pdfjsReady = null;
+  function loadPdfJs() {
+    if (pdfjsReady) return pdfjsReady;
+    pdfjsReady = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      s.onload = () => {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        res(window.pdfjsLib);
+      };
+      s.onerror = () => { pdfjsReady = null; rej(new Error('PDF 엔진을 불러오지 못했어요 (인터넷 연결 필요)')); };
+      document.head.appendChild(s);
+    });
+    return pdfjsReady;
+  }
+
+  async function loadPdf(buf, name) {
+    const pdfjs = await loadPdfJs();
+    const doc = await pdfjs.getDocument({ data: buf }).promise;
+    const page = await doc.getPage(1);
+    const vp1 = page.getViewport({ scale: 1 });
+    const w = vp1.width, h = vp1.height;
+    const { cv, k } = makeWork(w, h);
+    const tmp = document.createElement('canvas');
+    const vp = page.getViewport({ scale: k });
+    tmp.width = Math.ceil(vp.width); tmp.height = Math.ceil(vp.height);
+    await page.render({ canvasContext: tmp.getContext('2d'), viewport: vp, background: 'rgba(0,0,0,0)' }).promise;
+    cv.getContext('2d').drawImage(tmp, M, M);
+    setSource({ w, h, k, name, canvas: cv });
+  }
+
+  function makeWork(w, h) {
+    const k = WORK / Math.max(w, h);
+    const cv = document.createElement('canvas');
+    cv.width = Math.ceil(w * k) + 2 * M; cv.height = Math.ceil(h * k) + 2 * M;
+    return { cv, k };
+  }
+
+  let outW = 0, outH = 0;   // 내부 값은 항상 px (96dpi)
+  const UNIT = { px: 1, mm: 96 / 25.4, cm: 96 / 2.54, in: 96 };
+  const curUnit = () => $('outUnit').value;
+  const toU = v => +(v / UNIT[curUnit()]).toFixed(curUnit() === 'px' ? 0 : 2);
+  function showOut() { $('outW').value = toU(outW); $('outH').value = toU(outH); }
+  function resetOut() { outW = Math.round(src.w); outH = Math.round(src.h); showOut(); }
+  $('outW').oninput = () => {
+    const v = (+$('outW').value || 0) * UNIT[curUnit()]; if (!src || v <= 0) return; outW = v;
+    if ($('outLock').checked) { outH = v * src.h / src.w; $('outH').value = toU(outH); }
+    schedule();
+  };
+  $('outH').oninput = () => {
+    const v = (+$('outH').value || 0) * UNIT[curUnit()]; if (!src || v <= 0) return; outH = v;
+    if ($('outLock').checked) { outW = v * src.w / src.h; $('outW').value = toU(outW); }
+    schedule();
+  };
+  $('outUnit').onchange = () => { $('outW').step = $('outH').step = curUnit() === 'px' ? 1 : 'any'; showOut(); schedule(); };
+  $('outLock').onchange = () => { if ($('outLock').checked && src) { outH = outW * src.h / src.w; $('outH').value = toU(outH); schedule(); } };
+  $('outReset').onclick = () => { if (src) { resetOut(); schedule(); } };
+
+  function setSource(s) {
+    src = s; resetOut();
+    $('fname').textContent = s.name;
+    analyze(); schedule();
+  }
+
+  // ---------- analysis: mask, distance transform ----------
+  function edt1d(f, n, d, v, z) {
+    let k = 0; v[0] = 0; z[0] = -Infinity; z[1] = Infinity;
+    for (let q = 1; q < n; q++) {
+      let s;
+      while (true) {
+        const p = v[k];
+        s = ((f[q] + q * q) - (f[p] + p * p)) / (2 * q - 2 * p);
+        if (s <= z[k]) { k--; if (k < 0) { k = 0; break; } } else break;
+      }
+      k++; v[k] = q; z[k] = s; z[k + 1] = Infinity;
+    }
+    k = 0;
+    for (let q = 0; q < n; q++) {
+      while (z[k + 1] < q) k++;
+      const p = v[k]; d[q] = (q - p) * (q - p) + f[p];
+    }
+  }
+  function edt(grid, W, H) {
+    const n = Math.max(W, H);
+    const f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+    for (let x = 0; x < W; x++) {
+      for (let y = 0; y < H; y++) f[y] = grid[y * W + x];
+      edt1d(f, H, d, v, z);
+      for (let y = 0; y < H; y++) grid[y * W + x] = d[y];
+    }
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) f[x] = grid[y * W + x];
+      edt1d(f, W, d, v, z);
+      for (let x = 0; x < W; x++) grid[y * W + x] = Math.sqrt(d[x]);
+    }
+  }
+
+  function analyze() {
+    const cv = src.canvas, W = cv.width, H = cv.height;
+    const data = cv.getContext('2d').getImageData(0, 0, W, H).data;
+    const ignoreWhite = $('ignoreWhite').checked;
+    const inside = new Uint8Array(W * H), luma = new Float32Array(W * H);
+    const grid = new Float64Array(W * H);
+    let x0 = W, y0 = H, x1 = 0, y1 = 0, any = false;
+    for (let i = 0, p = 0; i < W * H; i++, p += 4) {
+      const a = data[p + 3] / 255;
+      const L = (0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2]) / 255;
+      const inn = a > 0.5 && !(ignoreWhite && L > 0.96);
+      inside[i] = inn ? 1 : 0;
+      luma[i] = L * a + (1 - a);
+      grid[i] = inn ? 1e20 : 0;
+      if (inn) { any = true; const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (!any) { ana = null; setStatus('모양을 찾지 못했어요. 흰색 모양이면 "흰 배경은 모양에서 제외"를 꺼보세요.', true); return; }
+    edt(grid, W, H);
+    let maxD = 0;
+    for (let i = 0; i < W * H; i++) if (grid[i] > maxD) maxD = grid[i];
+    const k = src.k;
+    ana = {
+      W, H, inside, luma, dist: grid, maxD: maxD / k,
+      bbox: { x0: (x0 - M) / k, y0: (y0 - M) / k, x1: (x1 + 1 - M) / k, y1: (y1 + 1 - M) / k },
+    };
+  }
+
+  // ---------- generation ----------
+  let pending = false;
+  function schedule() { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; render(); }); } }
+
+  const f2 = n => +n.toFixed(2);
+
+  function polyPath(pts) { return 'M' + pts.map(p => f2(p[0]) + ' ' + f2(p[1])).join('L') + 'Z'; }
+  function ngon(cx, cy, r, n, rot) {
+    const pts = [];
+    for (let i = 0; i < n; i++) { const t = rot + i * 2 * Math.PI / n - Math.PI / 2; pts.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]); }
+    return pts;
+  }
+
+  function shapeEl(cx, cy, D, a, S) {
+    const r = D / 2;
+    switch (shape) {
+      case 'circle':  return { el: `<circle cx="${f2(cx)}" cy="${f2(cy)}" r="${f2(r)}"/>`, ext: r };
+      case 'square':  return { el: `<path d="${polyPath(ngon(cx, cy, r * Math.SQRT2, 4, a + Math.PI / 4))}"/>`, ext: r * Math.SQRT2 };
+      case 'diamond': return { el: `<path d="${polyPath(ngon(cx, cy, r, 4, a))}"/>`, ext: r };
+      case 'triangle':return { el: `<path d="${polyPath(ngon(cx, cy, r, 3, a))}"/>`, ext: r };
+      case 'hexagon': return { el: `<path d="${polyPath(ngon(cx, cy, r, 6, a))}"/>`, ext: r };
+      case 'star': {
+        const pts = [];
+        for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * 0.45 : r; const t = a + i * Math.PI / 5 - Math.PI / 2; pts.push([cx + rr * Math.cos(t), cy + rr * Math.sin(t)]); }
+        return { el: `<path d="${polyPath(pts)}"/>`, ext: r };
+      }
+      case 'cross':
+      case 'xmark': {
+        const rot = shape === 'xmark' ? Math.PI / 4 : 0;
+        const w = r * 0.38, c = Math.cos(rot), s = Math.sin(rot);
+        const local = [[-w,-r],[w,-r],[w,-w],[r,-w],[r,w],[w,w],[w,r],[-w,r],[-w,w],[-r,w],[-r,-w],[-w,-w]];
+        return { el: `<path d="${polyPath(local.map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]))}"/>`, ext: r * 1.06 };
+      }
+      case 'line': {
+        const L = S / 2 + 0.01, c = Math.cos(a), s = Math.sin(a);
+        const local = [[-L, -r], [L, -r], [L, r], [-L, r]];
+        return { el: `<path d="${polyPath(local.map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]))}"/>`, ext: r };
+      }
+    }
+  }
+
+  function render() {
+    if (!src || !ana) { $('preview').innerHTML = ''; return; }
+    const { w, h, k } = src;
+    const { W, H, inside, luma, dist, maxD, bbox } = ana;
+    const minPct = +$('min').value / 100;
+    const a = +$('angle').value * Math.PI / 180;
+    const mode = $('mode').value, gamma = +$('gamma').value / 100, inv = $('invert').checked;
+    const noCut = $('noCut').checked;
+    const unit = Math.max(bbox.x1 - bbox.x0, bbox.y1 - bbox.y0) / 1000;
+    const S = unit * +$('gap').value;
+    const Dmax = unit * +$('max').value, Dmin = Dmax * minPct;
+    $('maxV').textContent = f2(Dmax) + ' px';
+    $('gapV').textContent = f2(S) + ' px';
+
+    // mode helpers
+    const fade = Math.max(1e-6, maxD * +$('fade').value / 100);
+    const bw = bbox.x1 - bbox.x0, bh = bbox.y1 - bbox.y0;
+    const rcx = bbox.x0 + bw * +$('cx').value / 100, rcy = bbox.y0 + bh * +$('cy').value / 100;
+    let rFar = 0;
+    if (mode === 'radial') for (const [x, y] of [[bbox.x0, bbox.y0], [bbox.x1, bbox.y0], [bbox.x0, bbox.y1], [bbox.x1, bbox.y1]]) rFar = Math.max(rFar, Math.hypot(x - rcx, y - rcy));
+    const da = +$('dir').value * Math.PI / 180, dx = Math.cos(da), dy = Math.sin(da);
+    let pMin = Infinity, pMax = -Infinity;
+    for (const [x, y] of [[bbox.x0, bbox.y0], [bbox.x1, bbox.y0], [bbox.x0, bbox.y1], [bbox.x1, bbox.y1]]) { const p = x * dx + y * dy; pMin = Math.min(pMin, p); pMax = Math.max(pMax, p); }
+
+    const cA = Math.cos(a), sA = Math.sin(a);
+    const gx = (bbox.x0 + bbox.x1) / 2, gy = (bbox.y0 + bbox.y1) / 2;
+    const n = Math.ceil(Math.hypot(bw, bh) / 2 / S) + 1;
+    const out = [];
+    for (let i = -n; i <= n; i++) {
+      for (let j = -n; j <= n; j++) {
+        const x = gx + (i * cA - j * sA) * S, y = gy + (i * sA + j * cA) * S;
+        const px = Math.round(x * k + M), py = Math.round(y * k + M);
+        if (px < 0 || py < 0 || px >= W || py >= H) continue;
+        const idx = py * W + px;
+        if (!inside[idx]) continue;
+        let t;
+        switch (mode) {
+          case 'edge':   t = Math.min(1, (dist[idx] / k) / fade); break;
+          case 'radial': t = 1 - Math.min(1, Math.hypot(x - rcx, y - rcy) / rFar); break;
+          case 'linear': t = 1 - (x * dx + y * dy - pMin) / (pMax - pMin || 1); break;
+          case 'luma':   t = 1 - luma[idx]; break;
+          default:       t = 1;
+        }
+        if (mode !== 'flat') { if (inv) t = 1 - t; t = Math.pow(Math.max(0, Math.min(1, t)), gamma); }
+        const D = Dmin + (Dmax - Dmin) * t;
+        if (D < Dmax * 0.04) continue;
+        const s = shapeEl(x, y, D, a, S);
+        if (noCut && dist[idx] / k < s.ext) continue;
+        out.push(s.el);
+      }
+    }
+    const color = $('color').value, bgOn = $('bgOn').checked, bg = $('bg').value;
+    const sz = v => curUnit() === 'px' ? Math.round(v) : f2(v / UNIT[curUnit()]) + curUnit();
+    const ow = outW || w, oh = outH || h, sc = Math.min(ow / w, oh / h);
+    const vw = ow / sc, vh = oh / sc, vx = (w - vw) / 2, vy = (h - vh) / 2;
+    lastSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${sz(ow)}" height="${sz(oh)}" viewBox="${f2(vx)} ${f2(vy)} ${f2(vw)} ${f2(vh)}">\n` +
+      (bgOn ? `<rect x="${f2(vx)}" y="${f2(vy)}" width="${f2(vw)}" height="${f2(vh)}" fill="${bg}"/>\n` : '') +
+      `<g fill="${color}">\n${out.join('\n')}\n</g>\n</svg>\n`;
+    $('preview').innerHTML = lastSvg;
+    setStatus(`${out.length.toLocaleString()}개 점, ${sz(ow).toString().replace(/(\d)$/, '$1 px')} × ${sz(oh).toString().replace(/(\d)$/, '$1 px')}`);
+  }
+
+  $('dl').onclick = () => {
+    if (!lastSvg) return;
+    const base = (src.name || 'shape').replace(/\.[^.]+$/, '');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lastSvg], { type: 'image/svg+xml' }));
+    a.download = base + '-halftone.svg';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+
+  // ---------- 도형 직접 만들기 ----------
+  const MK_LABEL = { square: '네모', rounded: '둥근 네모', circle: '원', heart: '하트', star: '별', triangle: '삼각형', diamond: '마름모', hexagon: '육각형', cross: '십자' };
+  function mkPath(kind, w, h, r) {
+    const P = pts => 'M' + pts.map(([x, y]) => (+x.toFixed(2)) + ' ' + (+y.toFixed(2))).join('L') + 'Z';
+    switch (kind) {
+      case 'square':   return `<rect width="${w}" height="${h}"/>`;
+      case 'rounded': { const rr = Math.min(w, h) * r / 100; return `<rect width="${w}" height="${h}" rx="${rr}" ry="${rr}"/>`; }
+      case 'circle':   return `<ellipse cx="${w / 2}" cy="${h / 2}" rx="${w / 2}" ry="${h / 2}"/>`;
+      case 'heart': {
+        const X = v => v / 100 * w, Y = v => v / 90 * h;   // 100 x 90 기준으로 그린 하트를 가로세로에 맞게 늘림
+        return `<path d="M${X(50)} ${Y(90)}C${X(10)} ${Y(60)} ${X(0)} ${Y(40)} ${X(0)} ${Y(28)}C${X(0)} ${Y(12)} ${X(12)} ${Y(2)} ${X(26)} ${Y(2)}C${X(38)} ${Y(2)} ${X(46)} ${Y(9)} ${X(50)} ${Y(18)}C${X(54)} ${Y(9)} ${X(62)} ${Y(2)} ${X(74)} ${Y(2)}C${X(88)} ${Y(2)} ${X(100)} ${Y(12)} ${X(100)} ${Y(28)}C${X(100)} ${Y(40)} ${X(90)} ${Y(60)} ${X(50)} ${Y(90)}Z"/>`;
+      }
+      case 'star': {
+        const raw = [];
+        for (let i = 0; i < 10; i++) { const rr = i % 2 ? 0.382 : 1, t = i * Math.PI / 5 - Math.PI / 2; raw.push([rr * Math.cos(t), rr * Math.sin(t)]); }
+        const xs = raw.map(p => p[0]), ys = raw.map(p => p[1]);
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        return `<path d="${P(raw.map(([x, y]) => [(x - x0) / (x1 - x0) * w, (y - y0) / (y1 - y0) * h]))}"/>`;
+      }
+      case 'triangle': return `<path d="${P([[w / 2, 0], [w, h], [0, h]])}"/>`;
+      case 'diamond':  return `<path d="${P([[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]])}"/>`;
+      case 'hexagon':  return `<path d="${P([[w * .25, 0], [w * .75, 0], [w, h / 2], [w * .75, h], [w * .25, h], [0, h / 2]])}"/>`;
+      case 'cross': {
+        const a = w / 3, b = h / 3;
+        return `<path d="${P([[a, 0], [2 * a, 0], [2 * a, b], [w, b], [w, 2 * b], [2 * a, 2 * b], [2 * a, h], [a, h], [a, 2 * b], [0, 2 * b], [0, b], [a, b]])}"/>`;
+      }
+    }
+  }
+  function makeShape() {
+    const kind = $('mkShape').value;
+    const w = Math.max(10, +$('mkW').value || 1000), h = Math.max(10, +$('mkH').value || 1000), r = +$('mkR').value;
+    $('mkRV').textContent = r + '%';
+    $('mkRRow').style.display = kind === 'rounded' ? '' : 'none';
+    loadSvgText(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><g fill="#000">${mkPath(kind, w, h, r)}</g></svg>`, '만든 도형: ' + MK_LABEL[kind]);
+  }
+  ['mkShape', 'mkW', 'mkH', 'mkR'].forEach(id => { $(id).oninput = makeShape; });
+  $('mkGo').onclick = makeShape;
+  $('mkRRow').style.display = 'none';
+
+  // ---------- init ----------
+  syncLabels(); syncMode();
+  loadSvgText('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000"><circle cx="500" cy="500" r="500" fill="#000"/></svg>', '예시: 원');
+})();
+</script>
+</body>
+</html>

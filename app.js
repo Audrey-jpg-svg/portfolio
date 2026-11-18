@@ -4,7 +4,7 @@
    ========================================================= */
 
 const CONFIG = {
-  hitsToBreak: 3,        // 피냐타가 깨지는 클릭 수
+  hitsToBreak: 5,        // 피냐타가 깨지는 클릭 수
   dropRadius: 170,       // 가운데 문구에서 이 거리 안에 놓으면 열림
   driftSpeed: 0.25,      // 떠다니는 속도
   repel: 0,             // 마우스를 피하지 않음 (0 = 끔)
@@ -30,7 +30,7 @@ function growPx(t, full) {
 // 컬러 모드 5개 (기본: pink). 셔플하면 다른 모드로 바뀜
 const THEMES = {
   pink:   { name: 'Pink journal',  paper: '#FFD4E7', stone: '#2C5E60', ink: '#2C5E60', body: '#2C5E60', point: '#E0457E', pointText: '#FFFFFF', onPanel: '#FFD4E7' },
-  salmon: { name: 'Salmon olive',  paper: '#F7A58F', stone: '#6B7144', ink: '#4A1F3D', body: '#4A1F3D', point: '#4A1F3D', pointText: '#F7A58F', onPanel: '#F7A58F' },
+  salmon: { name: 'Salmon olive',  paper: '#F7A58F', stone: '#5E7A22', ink: '#4A1F3D', body: '#4A1F3D', point: '#4A1F3D', pointText: '#F7A58F', onPanel: '#F7A58F' },
   butter: { name: 'Butter garden', paper: '#1F6B2A', stone: '#F6ECB2', ink: '#F6ECB2', body: '#F6ECB2', point: '#E6391C', pointText: '#FFFFFF', onPanel: '#1F6B2A' }, // 초록 바탕, 버터 글자, 패널도 버터 (홈에서 보이는 색만 사용)
   motto:  { name: 'Motto purple',  paper: '#7563D8', stone: '#FBD3E4', ink: '#F4D0B5', body: '#F6E4D6', point: '#7563D8', pointText: '#3B2A7A', onPanel: '#7563D8' }, // 글자: 연어색에 베이지를 섞어 눈부심 줄임
   mint:   { name: 'Mint choco',    paper: '#8EF2EC', stone: '#F5CBA4', ink: '#4B2B26', body: '#4B2B26', point: '#4B2B26', pointText: '#F5CBA4', onPanel: '#4B2B26' },
@@ -80,7 +80,7 @@ const Theme = {
     drawChip(key);
     this.current = key;
     try { localStorage.setItem('colorTheme', key); } catch (e) {}
-    if (typeof Badge !== 'undefined') setTimeout(() => Badge.tone(), 450); // 색 전환이 끝난 뒤 토끼 색 다시 고름
+    if (typeof Badge !== 'undefined') Badge.tone(); // 컬러 모드가 바뀌는 순간 토끼 색도 같이 고름
   },
   // 컬러 칩 조각 순서대로 다음 모드로 (마지막 다음은 처음으로)
   shuffle() {
@@ -119,13 +119,19 @@ const WORKS = [
   { id: 'sweeten',  title: 'sweeten your desk',          domains: ['Product', 'BX'],                    tier: 'main' },
   { id: 'hombi',    title: 'Hombi',                      domains: ['UXUI', 'BX'],                       tier: 'main' },
   { id: 'wildwild', title: 'WILDWILD 5th Anniversary',   domains: ['Graphic', 'BX'],                    tier: 'sub' },
-  { id: 'typetool', title: 'Type Tool',                  domains: ['Interactive', 'Graphic'],           tier: 'sub' },
+  { id: 'ihatesweets', title: 'I hate sweets!',          domains: ['Interactive', 'Graphic'],           tier: 'sub' },
   { id: 'reflo',    title: 're:flo',                     domains: ['UXUI'],                             tier: 'sub' },
   { id: 'memes',    title: 'I LOVE MEMEs!',              domains: ['Graphic'],                          tier: 'sub' },
-  { id: 'vibe',     title: '바이브 코딩 실습',             domains: ['Interactive'],                      tier: 'archive' },
 ];
 
-const ARCHIVE = ['morph lines', 'nature lines', 'network map', 'morph logos', 'sliding puzzle', 'cheese cups', 'window maker'];
+// Playground 실험: 누르면 사이트 안 창에서 바로 실행 (파일은 playground 폴더)
+const ARCHIVE = [
+  { name: 'network map', file: 'network-map.html' },
+  { name: 'cheese cups', file: 'cheese-cups.html' },
+  { name: 'window maker', file: 'window-maker.html' },
+  { name: 'halftone maker', file: 'halftone-maker.html' },
+  { name: 'retro desktop maker', file: 'retro-desktop-maker.html' },
+];
 
 /* ---------- 공통 유틸 ---------- */
 const $ = (s) => document.querySelector(s);
@@ -407,17 +413,28 @@ const Home = {
 
 /* ---------- 2. WORK: 카테고리 필터 + 프로젝트 리스트 ---------- */
 const Work = {
-  filter: 'all',
+  // 고른 영역들 (여러 개 선택 가능). 비어 있으면 All
+  picked: new Set(),
+  set filter(v) { if (v === 'all') this.picked.clear(); },
   init() {
     const f = $('#workFilters');
-    ['all', ...Object.keys(DOMAINS)].forEach((k) => f.appendChild(chip(k, (key) => { this.filter = key; this.render(); })));
+    ['all', ...Object.keys(DOMAINS)].forEach((k) => f.appendChild(chip(k, (key) => {
+      if (key === 'all') this.picked.clear();
+      else if (this.picked.has(key)) this.picked.delete(key);
+      else this.picked.add(key);
+      this.render();
+    })));
   },
+  // 고른 영역 중 하나라도 속하면 보여 줌
+  shows(w) { return !this.picked.size || w.domains.some((d) => this.picked.has(d)); },
   render() {
-    document.querySelectorAll('#workFilters .chip').forEach((c) => c.classList.toggle('on', c.dataset.key === this.filter));
+    document.querySelectorAll('#workFilters .chip').forEach((c) => c.classList.toggle('on', c.dataset.key === 'all' ? !this.picked.size : this.picked.has(c.dataset.key)));
+    // 첫 줄 패널의 동그라미도 고른 영역에 해당하는 것만 남김
+    document.querySelectorAll('#workTitlePanel [data-work]').forEach((el) => { el.hidden = !this.shows(WORKS.find((w) => w.id === el.dataset.work)); });
     const list = $('#workList');
     list.innerHTML = '';
     // 작업 하나 = 한 줄 (왼쪽 글, 오른쪽 주 영역 색 패널)
-    WORKS.filter((w) => this.filter === 'all' || w.domains.includes(this.filter)).forEach((w) => {
+    WORKS.filter((w) => this.shows(w)).forEach((w) => {
       const row = document.createElement('div');
       row.className = 'split-row work-row';
       row.id = 'work-' + w.id;
@@ -440,7 +457,7 @@ const Work = {
   // 첫 줄 오른쪽: 모든 작업 동그라미 모음
   fillTitlePanel() {
     const p = $('#workTitlePanel');
-    WORKS.forEach((w) => p.appendChild(makeCircle(w, w.tier === 'main' ? 96 : 68)));
+    WORKS.forEach((w) => { const c = makeCircle(w, w.tier === 'main' ? 96 : 68); c.dataset.work = w.id; p.appendChild(c); });
   },
 };
 
@@ -469,18 +486,17 @@ const Badge = {
     if (!b) return;
     const r = b.getBoundingClientRect();
     if (!r.width) return;
-    const rgb = (c) => { const m = c.match(/[\d.]+/g); return m ? m.map(Number) : [0, 0, 0, 0]; };
-    let bg = null;
-    for (const el of document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)) {
-      if (b.contains(el)) continue;
-      const c = rgb(getComputedStyle(el).backgroundColor);
-      if (c.length < 4 || c[3] > 0.5) { bg = c; break; }
-    }
-    if (!bg) bg = rgb(getComputedStyle(document.body).backgroundColor);
-    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
-    const contrast = (a, c) => { const x = lum(a), y = lum(c); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    // 뒤에 깔린 칸이 색 패널이면 --stone, 아니면 --paper (전환 애니메이션 중간 색을 읽지 않게 변수로 바로 판단)
     const cs = getComputedStyle(document.documentElement);
     const hex = (h) => { h = h.trim().replace('#', ''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+    let onPanel = false;
+    for (const el of document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)) {
+      if (b.contains(el) || el.closest('.nav')) continue;
+      onPanel = !!el.closest('.split-right'); break;
+    }
+    const bg = hex(cs.getPropertyValue(onPanel ? '--stone' : '--paper'));
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const contrast = (a, c) => { const x = lum(a), y = lum(c); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     let best = null, bestC = 0;
     for (const v of ['--paper', '--ink', '--stone', '--point']) {
       const val = cs.getPropertyValue(v).trim();
@@ -625,15 +641,77 @@ function boot() {
   Work.fillTitlePanel();
   Badge.init();
   const ul = $('#archiveList');
-  ARCHIVE.forEach((n) => ul.insertAdjacentHTML('beforeend', `<li>${n}</li>`));
+  // 첫 줄 패널: 실험 이름을 누르면 그 실험 줄로 스크롤
+  // 그 아래: 실험마다 한 줄씩, 오른쪽 패널에서 바로 실행 (화면에 가까워지면 불러옴)
+  const expList = $('#expList');
+  ARCHIVE.forEach((x, i) => {
+    const id = 'exp-' + x.file.replace('.html', '');
+    const li = document.createElement('li');
+    li.innerHTML = `<button type="button" class="exp-open">${x.name}</button>`;
+    li.querySelector('button').addEventListener('click', () => document.getElementById(id).scrollIntoView({ behavior: 'smooth' }));
+    ul.appendChild(li);
+    const row = document.createElement('div');
+    row.className = 'split-row exp-row';
+    row.id = id;
+    row.innerHTML = `
+      <div class="split-left">
+        <h2 class="item-title">${x.name}</h2>
+        ${x.desc ? `<p class="item-desc">${x.desc}</p>` : ''}
+      </div>
+      <div class="split-right panel exp-panel">
+        <div class="exp-screen"><iframe src="playground/${encodeURIComponent(x.file)}" title="${x.name}" loading="lazy" allow="camera; microphone; fullscreen; clipboard-write"></iframe></div>
+        <button type="button" class="exp-full" aria-label="${x.name} 크게 보기" title="크게 보기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>
+        </button>
+      </div>`;
+    row.querySelector('.exp-full').addEventListener('click', () => openExp(x));
+    expList.appendChild(row);
+  });
+  // 실험 화면을 데스크톱 창 크기(1440x900) 그대로 띄우고, 패널 너비에 맞게 통째로 줄여서 다 보이게
+  const fitOne = (el) => { if (el.clientWidth) el.style.setProperty('--s', el.clientWidth / 1440); };
+  const fitAll = () => document.querySelectorAll('#expList .exp-screen').forEach(fitOne);
+  const fitExp = new ResizeObserver((items) => items.forEach((it) => fitOne(it.target)));
+  document.querySelectorAll('#expList .exp-screen').forEach((el) => fitExp.observe(el));
+  window.addEventListener('resize', fitAll);
+  window.addEventListener('hashchange', () => setTimeout(fitAll, 50)); // 숨겨져 있던 Playground가 보일 때
+  setTimeout(fitAll, 100); // 처음 열었을 때
+  // 실험 창 열기/닫기 (닫으면 실행도 멈추게 비움)
+  const modal = $('#expModal'), expFrame = $('#expFrame');
+  function openExp(x) {
+    $('#expTitle').textContent = x.name;
+    expFrame.src = 'playground/' + encodeURIComponent(x.file);
+    modal.hidden = false; document.body.classList.add('exp-on');
+  }
+  function closeExp() { modal.hidden = true; expFrame.src = 'about:blank'; document.body.classList.remove('exp-on'); }
+  $('#expClose').addEventListener('click', closeExp);
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeExp(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) closeExp(); });
+  window.addEventListener('hashchange', () => { if (!modal.hidden) closeExp(); });
 
   // 스크롤바 너비 재기 (About 페이지 칸을 다른 페이지와 맞추는 데 씀)
   const probe = document.createElement('div');
   probe.style.cssText = 'position:absolute;top:-999px;width:100px;height:100px;overflow:scroll';
   document.body.appendChild(probe);
-  document.documentElement.style.setProperty('--sbw', (probe.offsetWidth - probe.clientWidth) + 'px');
+  // 스크롤바를 CSS로 숨겨서 자리 차이가 없으므로 0으로 둠
+  document.documentElement.style.setProperty('--sbw', '0px');
   probe.remove();
-  $('#pinata').addEventListener('click', () => Intro.hit());
+  // 피냐타 돌리기: 납작한 펠트 토끼를 3D로 돌림. 좌우로 끌면 옆으로 뒤집히고, 위아래로 끌면 앞뒤로 젖혀짐
+  // (살짝 끈 건 치기로 안 셈. 놓으면 그 각도 그대로)
+  const pImg = $('#pinataImg');
+  let rotY = 0, rotX = 0, turn = null, turned = false;
+  const showView = () => { pImg.style.transform = `perspective(900px) rotateX(${rotX}deg) rotateY(${rotY}deg)`; };
+  $('#pinata').addEventListener('pointerdown', (e) => { turn = { x: e.clientX, y: e.clientY, ry: rotY, rx: rotX }; turned = false; });
+  window.addEventListener('pointermove', (e) => {
+    if (!turn) return;
+    const dx = e.clientX - turn.x, dy = e.clientY - turn.y;
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) turned = true;
+    if (!turned) return;
+    rotY = turn.ry + dx * 0.7;
+    rotX = Math.max(-70, Math.min(70, turn.rx - dy * 0.5));
+    showView();
+  });
+  window.addEventListener('pointerup', () => { turn = null; });
+  $('#pinata').addEventListener('click', () => { if (turned) { turned = false; return; } Intro.hit(); });
   // 피냐타 화면에서는 막대기가 커서를 대신함 (술 달린 끝 = 마우스 위치)
   const stickCur = $('#stickCursor');
   $('#intro').addEventListener('pointermove', (e) => {
