@@ -557,7 +557,19 @@
 
   // ---------- init ----------
   syncLabels(); syncMode();
-  loadSvgText('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000"><circle cx="500" cy="500" r="500" fill="#000"/></svg>', '예시: 원');
+  // 포트폴리오 데모: 처음 열면 기말 프로젝트 하프톤(핑크 별)을 보여 줌
+  const DEMO_SVG = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg id=\"b\" data-name=\"Layer 2\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 714.33 634.96\">\n  <defs>\n    <style>\n      .e {\n        fill: url(#d);\n      }\n    </style>\n    <linearGradient id=\"d\" x1=\"357.17\" y1=\"789.48\" x2=\"357.17\" y2=\"154.52\" gradientUnits=\"userSpaceOnUse\">\n      <stop offset=\"0\" stop-color=\"#ec008c\"/>\n      <stop offset=\"1\" stop-color=\"#fff\"/>\n    </linearGradient>\n  </defs>\n  <g id=\"c\" data-name=\"Layer 1\">\n    <polygon class=\"e\" points=\"357.17 0 0 0 0 634.96 357.17 634.96 714.33 634.96 714.33 0 357.17 0\"/>\n  </g>\n</svg>";
+  const DEMO = {"shape": "star", "color": "#FD0086", "mode": "linear", "dir": 90, "max": 18, "gap": 14, "min": 0, "angle": 45, "gamma": 35, "invert": false};
+  window.applyDemo = (o) => {
+    for (const k of ['max', 'gap', 'min', 'angle', 'dir', 'gamma', 'fade']) if (o[k] != null) $(k).value = o[k];
+    if (o.mode) $('mode').value = o.mode;
+    $('invert').checked = !!o.invert;
+    if (o.color) { $('color').value = o.color; $('colorHex').value = o.color.toUpperCase(); }
+    if (o.shape) { shape = o.shape; [...shapesEl.children].forEach((c, i) => c.classList.toggle('on', Object.keys(SHAPES)[i] === shape)); }
+    syncLabels(); syncMode(); schedule();
+  };
+  window.applyDemo(DEMO);
+  loadSvgText(DEMO_SVG, 'Asset 1.svg');
 })();
 </script>
 </body>
