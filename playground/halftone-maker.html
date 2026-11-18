@@ -559,7 +559,7 @@
   syncLabels(); syncMode();
   // 포트폴리오 데모: 처음 열면 기말 프로젝트 하프톤(핑크 별)을 보여 줌
   const DEMO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="1092" height="814" viewBox="0 0 1092 814"><rect width="1092" height="814" fill="#000"/></svg>'; // 미리보기 회색 창(1092x814)을 꽉 채우는 면
-  const DEMO = {"shape": "star", "color": "#E66AA3", "mode": "linear", "dir": 90, "max": 12, "gap": 9, "min": 0, "angle": 45, "gamma": 35, "invert": false};
+  const DEMO = {"shape": "star", "color": "#E66AA3", "mode": "linear", "dir": 90, "max": 24, "gap": 28, "min": 0, "angle": 45, "gamma": 35, "invert": false};
   window.applyDemo = (o) => {
     for (const k of ['max', 'gap', 'min', 'angle', 'dir', 'gamma', 'fade']) if (o[k] != null) $(k).value = o[k];
     if (o.mode) $('mode').value = o.mode;
