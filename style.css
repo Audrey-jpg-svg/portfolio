@@ -963,3 +963,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; heig
   .nav, body.on-home .nav, body:not(.on-home) .nav { gap: 14px; padding-left: 14px; padding-right: 8px; }
   .nav nav, body.on-home .nav nav, body:not(.on-home) .nav nav { gap: 9px; }
 }
+
+/* 피냐타 Skip: 배경, 테두리 없이 글자만 (Unbounded) */
+.intro .skip { background: none; border: 0; border-radius: 0; padding: 4px 0; font-family: "Unbounded", "Pretendard", sans-serif; font-size: 14px; color: var(--ink); }
+.intro .skip:hover { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }

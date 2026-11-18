@@ -139,6 +139,11 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
 };
+// 피냐타 깬 기록은 이 탭에서만 기억 (창을 닫고 다시 오면 피냐타가 다시 뜸)
+const tabStore = {
+  get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} },
+};
 
 // 영역 수에 따라 동그라미 만들기 (1개: 채움, 2개: +테두리, 3개: +가운데 점)
 function makeCircle(work, size) {
@@ -574,7 +579,7 @@ const Intro = {
       this.confetti(origin, targets);   // 작업별 조각은 그 자리로, 나머지는 흩어지며 사라짐
       if (this.replay && this.changedTheme) {
         // 다른 모드에서 다시 깨러 왔으면 Safari 탭 막대도 기본 컬러로 맞춤
-        store.set(CONFIG.storageKey, '1');
+        tabStore.set(CONFIG.storageKey, '1');
         if (location.hash !== '#home') history.replaceState(null, '', '#home');
         try { sessionStorage.setItem('burstOrigin', JSON.stringify(origin)); } catch (e) {}
         if (syncBrowserBar({ burst: true, delay: 500 })) return; // Safari: 새로고침 뒤 같은 자리에서 튀어나옴
@@ -583,7 +588,7 @@ const Intro = {
     }
   },
   finish(burst, origin, targets) {
-    store.set(CONFIG.storageKey, '1');
+    tabStore.set(CONFIG.storageKey, '1');
     Home.burst = burst;
     Home.burstOrigin = origin || null;
     Home.burstTargets = targets || null;
@@ -758,6 +763,6 @@ function boot() {
     window.addEventListener('load', () => window.scrollTo(0, y), { once: true });
   }
   // 재방문? 아니면 피냐타 인트로
-  if (!store.get(CONFIG.storageKey)) Intro.show();
+  if (!tabStore.get(CONFIG.storageKey)) Intro.show();
 }
 boot();
