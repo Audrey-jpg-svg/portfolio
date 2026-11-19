@@ -527,9 +527,7 @@ const Project = {
     const back = $('#projectBack');
     const fromHome = cameFrom === 'home';
     back.textContent = fromHome ? '← Home' : '← Work';
-    back.onclick = (e) => {
-      if (cameFrom) { e.preventDefault(); history.back(); } // 브라우저 뒤로 가기와 같은 동작
-    };
+    back.onclick = null; // 상세를 몇 개 넘겨 봤어도 바로 작업 리스트(또는 홈)로 감
     back.href = fromHome ? '#home' : '#work';
     const i = Math.max(0, WORKS.findIndex((w) => w.id === id));
     const w = WORKS[i];
@@ -539,7 +537,10 @@ const Project = {
     holder.innerHTML = '';
     const c = makeCircle(w, 72); c.style.position = 'static'; c.style.cursor = 'default';
     holder.appendChild(c);
-    $('#projectNext').href = '#project/' + WORKS[(i + 1) % WORKS.length].id;
+    // 아래 좌우 화살표: 이전 작업 / 다음 작업
+    const prev = WORKS[(i - 1 + WORKS.length) % WORKS.length], next = WORKS[(i + 1) % WORKS.length];
+    $('#projectPrev').href = '#project/' + prev.id; $('#projectPrev').title = prev.title;
+    $('#projectNext').href = '#project/' + next.id; $('#projectNext').title = next.title;
   },
 };
 
