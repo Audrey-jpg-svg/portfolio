@@ -564,22 +564,22 @@ const Intro = {
   },
   // 칠 때마다 피냐타에서 작은 부스러기 동그라미가 떨어짐 (많이 칠수록 조금 더 많이)
   crumbs(r, n) {
+    // 피냐타 밑에서 우수수 쏟아져 내림 (칠수록 조금 더 많이)
     const box = $('#confetti');
     const colors = Object.values(DOMAINS).map((d) => d.color);
-    const count = 3 + n * 2;
+    const count = 6 + n * 3;
     for (let i = 0; i < count; i++) {
       const el = document.createElement('i');
-      const size = 6 + Math.random() * 10;
-      el.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;background:${colors[i % colors.length]};left:${r.left + r.width * (0.25 + Math.random() * 0.5)}px;top:${r.top + r.height * (0.35 + Math.random() * 0.4)}px;`;
+      const size = 6 + Math.random() * 9;
+      el.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;background:${colors[i % colors.length]};left:${r.left + r.width * (0.3 + Math.random() * 0.4)}px;top:${r.top + r.height * (0.82 + Math.random() * 0.1)}px;opacity:0;`;
       box.appendChild(el);
-      const dx = (Math.random() - 0.5) * 160, up = 30 + Math.random() * 60, fall = 220 + Math.random() * 220;
-      const dur = 900 + Math.random() * 500;
+      const dx = (Math.random() - 0.5) * 70, fall = innerHeight - r.bottom + 60 + Math.random() * 40;
+      const dur = 700 + Math.random() * 450, delay = Math.random() * 260;
       el.animate([
-        { transform: 'translate(-50%,-50%) scale(.4)', opacity: 1 },
-        { transform: `translate(calc(-50% + ${dx * 0.4}px), calc(-50% - ${up}px)) scale(1)`, opacity: 1, offset: 0.25 },
-        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${fall}px)) scale(.9)`, opacity: 0 },
-      ], { duration: dur, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'forwards' });
-      setTimeout(() => el.remove(), dur + 50);
+        { transform: 'translate(-50%,-50%) scale(.6)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${fall}px)) scale(1)`, opacity: 1 },
+      ], { duration: dur, delay, easing: 'cubic-bezier(.45,0,.9,.6)', fill: 'forwards' }); // 중력처럼 점점 빨라짐
+      setTimeout(() => el.remove(), dur + delay + 50);
     }
   },
   hit() {
