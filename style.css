@@ -978,3 +978,8 @@ html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; heig
 /* 이전/다음 화살표: 나란히 붙이고 조금 작게 */
 .project-pager { justify-content: flex-start; gap: 14px; }
 .pager-arrow { width: 30px; height: 30px; }
+
+/* 상세 페이지 뒤로 링크: < 아이콘 (아래 화살표와 같은 선 굵기) */
+#page-project .back { display: inline-flex; align-items: center; gap: 6px; }
+#page-project .back .back-chev { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+#page-project .back:hover .back-chev { transform: translateX(-3px); }

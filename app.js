@@ -526,7 +526,8 @@ const Project = {
     // 뒤로: 홈에서 드래그해 들어왔으면 떠다니는 홈으로, 아니면 Work로
     const back = $('#projectBack');
     const fromHome = cameFrom === 'home';
-    back.textContent = fromHome ? '← Home' : '← Work';
+    // 뒤로 링크: < 모양 아이콘 + 글자
+    back.innerHTML = `<svg class="back-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>${fromHome ? 'Home' : 'Work'}`;
     back.onclick = null; // 상세를 몇 개 넘겨 봤어도 바로 작업 리스트(또는 홈)로 감
     back.href = fromHome ? '#home' : '#work';
     const i = Math.max(0, WORKS.findIndex((w) => w.id === id));
