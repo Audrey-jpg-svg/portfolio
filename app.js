@@ -33,7 +33,7 @@ const THEMES = {
   salmon: { name: 'Salmon olive',  paper: '#F7A58F', stone: '#5E7A22', ink: '#4A1F3D', body: '#4A1F3D', point: '#4A1F3D', pointText: '#F7A58F', onPanel: '#F7A58F' },
   butter: { name: 'Butter garden', paper: '#1F6B2A', stone: '#F6ECB2', ink: '#F6ECB2', body: '#F6ECB2', point: '#E6391C', pointText: '#FFFFFF', onPanel: '#1F6B2A' }, // 초록 바탕, 버터 글자, 패널도 버터 (홈에서 보이는 색만 사용)
   motto:  { name: 'Motto purple',  paper: '#7563D8', stone: '#FBD3E4', ink: '#F4D0B5', body: '#F6E4D6', point: '#7563D8', pointText: '#3B2A7A', onPanel: '#7563D8' }, // 글자: 연어색에 베이지를 섞어 눈부심 줄임
-  mint:   { name: 'Mint choco',    paper: '#8EF2EC', stone: '#F1E8D6', ink: '#4B2B26', body: '#4B2B26', point: '#4B2B26', pointText: '#F1E8D6', onPanel: '#4B2B26' },
+  mint:   { name: 'Mint choco',    paper: '#B5EFE9', stone: '#F1E8D6', ink: '#4B2B26', body: '#4B2B26', point: '#4B2B26', pointText: '#F1E8D6', onPanel: '#4B2B26' },
 };
 const DEFAULT_THEME = 'pink';
 

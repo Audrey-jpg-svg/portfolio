@@ -396,7 +396,7 @@ body[data-page="project"] .home-badge .house path { stroke: var(--paper); }
 @media (max-width: 600px) { .legend { gap: 12px; } .legend .chip { font-size: 10px; } .legend .chip i { width: 11px; height: 11px; } }
 /* 셔플 칩: 지금 바탕색 조각이 배경에 묻히지 않게, 5개 모드의 바탕색을 나눠 담음 */
 .shuffle-chip {
-  background: conic-gradient(#FFD4E7 0 20%, #F7A58F 0 40%, #1F6B2A 0 60%, #7563D8 0 80%, #8EF2EC 0);
+  background: conic-gradient(#FFD4E7 0 20%, #F7A58F 0 40%, #1F6B2A 0 60%, #7563D8 0 80%, #B5EFE9 0);
 }
 /* 메뉴가 왼쪽 글 영역 안에 들어가게: 간격은 화면 폭에 맞춰 줄고, 로고는 한 줄 유지 */
 .nav { gap: clamp(14px, 2.4vw, 36px); padding-right: 20px; }
