@@ -528,6 +528,7 @@ const Badge = {
       moved = true; b.classList.add('dragging', 'running');
       const c = clamp(start.ox + dx, start.oy + dy);
       place(c.x, c.y);
+      this.toneSoon(); // 끄는 동안 바로바로 색 바꿈
     });
     const end = (e) => {
       if (!start) return;
@@ -540,6 +541,7 @@ const Badge = {
         b.style.transition = 'transform .35s cubic-bezier(.3,1.5,.5,1)';
       }
       place(off.x, off.y);
+      this.toneSoon();
       setTimeout(() => this.tone(), 380);
     };
     b.addEventListener('pointerup', end);
@@ -555,27 +557,45 @@ const Badge = {
   tone() {
     const b = document.getElementById('homeBadge');
     if (!b) return;
-    const r = b.getBoundingClientRect();
+    const base = b.querySelector('.bunny-jump:not(.bunny-top)');
+    if (!base) return;
+    // 패널 위 부분만 칠하는 두 번째 토끼 (처음 한 번만 복제)
+    let top = b.querySelector('.bunny-top');
+    if (!top) { top = base.cloneNode(true); top.classList.add('bunny-top'); b.appendChild(top); }
+    const r = base.getBoundingClientRect();
     if (!r.width) return;
-    // 뒤에 깔린 칸이 색 패널이면 --stone, 아니면 --paper (전환 애니메이션 중간 색을 읽지 않게 변수로 바로 판단)
     const cs = getComputedStyle(document.documentElement);
     const hex = (h) => { h = h.trim().replace('#', ''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
-    let onPanel = false;
-    for (const el of document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)) {
-      if (b.contains(el) || el.closest('.nav')) continue;
-      onPanel = !!el.closest('.split-right'); break;
-    }
-    const bg = hex(cs.getPropertyValue(onPanel ? '--stone' : '--paper'));
     const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
     const contrast = (a, c) => { const x = lum(a), y = lum(c); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-    let best = null, bestC = 0;
-    for (const v of ['--paper', '--ink', '--stone', '--point']) {
-      const val = cs.getPropertyValue(v).trim();
-      if (!/^#[0-9a-f]{6}$/i.test(val)) continue;
-      const c = contrast(hex(val), bg);
-      if (c > bestC) { bestC = c; best = val; }
+    // 배경색(변수)과 가장 잘 구분되는 컬러 모드 색
+    const pick = (bgVar) => {
+      const bg = hex(cs.getPropertyValue(bgVar));
+      let best = null, bestC = 0;
+      for (const v of ['--paper', '--ink', '--stone', '--point']) {
+        const val = cs.getPropertyValue(v).trim();
+        if (!/^#[0-9a-f]{6}$/i.test(val)) continue;
+        const c = contrast(hex(val), bg);
+        if (c > bestC) { bestC = c; best = val; }
+      }
+      return best;
+    };
+    const onPaper = pick('--paper'), onStone = pick('--stone');
+    if (onPaper) b.style.setProperty('--bunny', onPaper);
+    if (onStone) b.style.setProperty('--bunny2', onStone);
+    // 토끼(점프로 위로 튀어나오는 부분까지 넉넉히)와 겹치는 색 패널 영역만 두 번째 토끼로 보이게 잘라냄
+    const pad = r.height;
+    const box = { l: r.left - pad, t: r.top - pad, r: r.right + pad, b: r.bottom + pad };
+    let d = '';
+    for (const el of document.querySelectorAll('.split-right')) {
+      const p = el.getBoundingClientRect();
+      if (!p.width || !p.height) continue;
+      const l = Math.max(p.left, box.l), t = Math.max(p.top, box.t), rr = Math.min(p.right, box.r), bb = Math.min(p.bottom, box.b);
+      if (rr <= l || bb <= t) continue;
+      const x = (l - r.left).toFixed(1), y = (t - r.top).toFixed(1);
+      d += `M${x} ${y}h${(rr - l).toFixed(1)}v${(bb - t).toFixed(1)}h${(l - rr).toFixed(1)}Z`;
     }
-    if (best) b.style.setProperty('--bunny', best);
+    top.style.clipPath = d ? `path('${d}')` : 'inset(100%)';
   },
   update() {
     if (scrollY <= 0) return;

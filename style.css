@@ -987,3 +987,8 @@ html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; heig
 /* 토끼 버튼 끌어서 옮기기 */
 .bunny-badge { touch-action: none; cursor: grab; -webkit-user-drag: none; user-select: none; }
 .bunny-badge.dragging { cursor: grabbing; }
+
+/* 토끼 색: 바탕 위 부분은 --bunny, 색 패널 위 부분은 --bunny2 (경계에 걸치면 반반), 바로바로 바뀜 */
+.bunny-badge .bunny-jump path { transition: none; }
+.bunny-badge .bunny-top { position: absolute; inset: 0; pointer-events: none; }
+.bunny-badge .bunny-top path { fill: var(--bunny2, var(--bunny, var(--paper))); }
