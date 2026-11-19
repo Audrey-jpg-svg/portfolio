@@ -499,6 +499,41 @@ const Badge = {
     // 스크롤하는 동안 말이 달리고, 멈추고 0.25초 뒤에 멈춤
     window.addEventListener('scroll', () => { this.update(); this.toneSoon(); }, { passive: true });
     window.addEventListener('resize', () => this.toneSoon());
+    this.drag();
+  },
+  // 토끼 끌어서 옮기기: 원하는 곳에 놓으면 그 자리에 있고, 원래 자리 근처(70px 안)에 놓으면 챡 제자리로
+  drag() {
+    const b = document.getElementById('homeBadge');
+    let off = { x: 0, y: 0 }, start = null, moved = false;
+    const place = (x, y) => { b.style.transform = x || y ? `translate(${x}px, ${y}px)` : ''; };
+    b.addEventListener('pointerdown', (e) => {
+      start = { x: e.clientX, y: e.clientY, ox: off.x, oy: off.y }; moved = false;
+      b.setPointerCapture(e.pointerId); b.style.transition = 'none';
+    });
+    b.addEventListener('pointermove', (e) => {
+      if (!start) return;
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (!moved && Math.hypot(dx, dy) < 5) return;
+      moved = true; b.classList.add('dragging', 'running');
+      place(start.ox + dx, start.oy + dy);
+    });
+    const end = (e) => {
+      if (!start) return;
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      start = null; b.classList.remove('dragging', 'running');
+      if (!moved) return;
+      off = { x: off.x + dx, y: off.y + dy };
+      if (Math.hypot(off.x, off.y) < 70) { // 제자리 근처 → 쏙 들어감
+        off = { x: 0, y: 0 };
+        b.style.transition = 'transform .35s cubic-bezier(.3,1.5,.5,1)';
+      }
+      place(off.x, off.y);
+      setTimeout(() => this.tone(), 380);
+    };
+    b.addEventListener('pointerup', end);
+    b.addEventListener('pointercancel', end);
+    // 끌고 놓은 건 홈으로 가는 클릭으로 안 셈
+    b.addEventListener('click', (e) => { if (moved) { e.preventDefault(); moved = false; } });
   },
   // 토끼 뒤에 깔린 색을 보고, 그 색과 가장 잘 구분되는 컬러 모드 색으로 토끼를 칠함
   toneSoon() {

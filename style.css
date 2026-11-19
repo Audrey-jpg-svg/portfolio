@@ -983,3 +983,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; heig
 #page-project .back { display: inline-flex; align-items: center; gap: 6px; }
 #page-project .back .back-chev { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
 #page-project .back:hover .back-chev { transform: translateX(-3px); }
+
+/* 토끼 버튼 끌어서 옮기기 */
+.bunny-badge { touch-action: none; cursor: grab; -webkit-user-drag: none; user-select: none; }
+.bunny-badge.dragging { cursor: grabbing; }
