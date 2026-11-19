@@ -562,6 +562,26 @@ const Intro = {
     intro.hidden = false; intro.classList.remove('fade');
     $('#introHint').textContent = `피냐타를 ${CONFIG.hitsToBreak}번 쳐 보세요`;
   },
+  // 칠 때마다 피냐타에서 작은 부스러기 동그라미가 떨어짐 (많이 칠수록 조금 더 많이)
+  crumbs(r, n) {
+    const box = $('#confetti');
+    const colors = Object.values(DOMAINS).map((d) => d.color);
+    const count = 3 + n * 2;
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('i');
+      const size = 6 + Math.random() * 10;
+      el.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;background:${colors[i % colors.length]};left:${r.left + r.width * (0.25 + Math.random() * 0.5)}px;top:${r.top + r.height * (0.35 + Math.random() * 0.4)}px;`;
+      box.appendChild(el);
+      const dx = (Math.random() - 0.5) * 160, up = 30 + Math.random() * 60, fall = 220 + Math.random() * 220;
+      const dur = 900 + Math.random() * 500;
+      el.animate([
+        { transform: 'translate(-50%,-50%) scale(.4)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${dx * 0.4}px), calc(-50% - ${up}px)) scale(1)`, opacity: 1, offset: 0.25 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${fall}px)) scale(.9)`, opacity: 0 },
+      ], { duration: dur, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'forwards' });
+      setTimeout(() => el.remove(), dur + 50);
+    }
+  },
   hit() {
     const p = $('#pinata');
     this.hits++;
@@ -570,6 +590,7 @@ const Intro = {
     p.classList.add('crack-' + Math.min(this.hits, 2));
     const left = CONFIG.hitsToBreak - this.hits;
     $('#introHint').textContent = left > 0 ? `${left}번 더!` : '';
+    if (left > 0) this.crumbs(p.querySelector('.pinata').getBoundingClientRect(), this.hits); // 칠 때마다 부스러기 조금씩
     if (left <= 0) {
       // 깨진 자리 = 동그라미들이 튀어나올 자리
       const pr = p.querySelector('.pinata').getBoundingClientRect();
