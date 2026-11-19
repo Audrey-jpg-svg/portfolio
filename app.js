@@ -506,6 +506,17 @@ const Badge = {
     const b = document.getElementById('homeBadge');
     let off = { x: 0, y: 0 }, start = null, moved = false;
     const place = (x, y) => { b.style.transform = x || y ? `translate(${x}px, ${y}px)` : ''; };
+    // 움직일 수 있는 범위: 원래 자리의 화면 가장자리 여백(위, 오른쪽)을 네 방향 모두 똑같이 지킴
+    const clamp = (x, y) => {
+      const t = b.style.transform; b.style.transform = '';
+      const r = b.getBoundingClientRect(); b.style.transform = t;
+      const vw = document.documentElement.clientWidth, vh = innerHeight;
+      const mx = vw - r.right, my = r.top; // 원래 오른쪽 여백, 위 여백
+      return {
+        x: Math.max(mx - r.left, Math.min(x, vw - mx - r.right)),
+        y: Math.max(my - r.top, Math.min(y, vh - my - r.bottom)),
+      };
+    };
     b.addEventListener('pointerdown', (e) => {
       start = { x: e.clientX, y: e.clientY, ox: off.x, oy: off.y }; moved = false;
       b.setPointerCapture(e.pointerId); b.style.transition = 'none';
@@ -515,14 +526,15 @@ const Badge = {
       const dx = e.clientX - start.x, dy = e.clientY - start.y;
       if (!moved && Math.hypot(dx, dy) < 5) return;
       moved = true; b.classList.add('dragging', 'running');
-      place(start.ox + dx, start.oy + dy);
+      const c = clamp(start.ox + dx, start.oy + dy);
+      place(c.x, c.y);
     });
     const end = (e) => {
       if (!start) return;
       const dx = e.clientX - start.x, dy = e.clientY - start.y;
       start = null; b.classList.remove('dragging', 'running');
       if (!moved) return;
-      off = { x: off.x + dx, y: off.y + dy };
+      off = clamp(off.x + dx, off.y + dy);
       if (Math.hypot(off.x, off.y) < 70) { // 제자리 근처 → 쏙 들어감
         off = { x: 0, y: 0 };
         b.style.transition = 'transform .35s cubic-bezier(.3,1.5,.5,1)';
