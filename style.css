@@ -974,3 +974,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; heig
 #projectPrev:hover { transform: translateX(-6px); }
 #projectNext:hover { transform: translateX(6px); }
 .pager-arrow svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 이전/다음 화살표: 나란히 붙이고 조금 작게 */
+.project-pager { justify-content: flex-start; gap: 14px; }
+.pager-arrow { width: 30px; height: 30px; }
