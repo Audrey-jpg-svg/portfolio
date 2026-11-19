@@ -992,3 +992,10 @@ html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; heig
 .bunny-badge .bunny-jump path { transition: none; }
 .bunny-badge .bunny-top { position: absolute; inset: 0; pointer-events: none; }
 .bunny-badge .bunny-top path { fill: var(--bunny2, var(--bunny, var(--paper))); }
+
+/* Playground: Desktop bunny (맥 앱 다운로드) */
+.panel-bunny { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.panel-bunny svg { width: clamp(150px, 16vw, 240px); height: auto; display: block; }
+.panel-bunny path { fill: var(--on-panel, var(--paper)); }
+.panel-bunny figcaption { font-family: 'Unbounded', sans-serif; font-size: 13px; color: var(--on-panel, var(--paper)); }
+.dl-btn:hover { transform: translateY(3px); }

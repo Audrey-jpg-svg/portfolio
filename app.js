@@ -837,6 +837,9 @@ function boot() {
   $('#intro').addEventListener('pointerleave', () => stickCur.classList.remove('live'));
   $('#skipBtn').addEventListener('click', () => Intro.finish(false));
   $('#replayBtn').addEventListener('click', () => Intro.show(true));
+  // Desktop bunny 패널: 우상단 토끼의 첫 장면을 그대로 가져와 보여줌
+  const bf1 = document.querySelector('#homeBadge .bf-1');
+  if (bf1) $('#deskBunny').innerHTML = bf1.outerHTML.replace(/class="[^"]*"/, '');
   // 이력서: 파일이 생기면 CV_URL에 경로를 넣으면 다운로드됨. 지금은 잠깐 Coming soon 표시
   const cv = $('#cvBtn');
   cv.addEventListener('click', () => {
