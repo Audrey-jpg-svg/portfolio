@@ -231,11 +231,28 @@ const Home = {
     Object.keys(DOMAINS).forEach((k) => legend.appendChild(chip(k, (key) => this.setFilter(key))));
   },
 
+  // 'drag something interesting' 글자 자리 (화면 좌표, 여유 포함). 홈이 숨겨져 있으면 글자 크기로 어림
+  textZone(r) {
+    const t = $('#dropText').getBoundingClientRect();
+    if (t.width > 10) return { x0: t.left - 24, x1: t.right + 24, y0: t.top - 20, y1: t.bottom + 20 };
+    const fs = Math.max(20, Math.min(38, innerWidth * 0.032)), w = fs * 0.78 * 26, h = fs * 1.3;
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2 - innerHeight * 0.03;
+    return { x0: cx - w / 2 - 24, x1: cx + w / 2 + 24, y0: cy - h / 2 - 20, y1: cy + h / 2 + 20 };
+  },
+  // 동그라미(중심 x, y, 반지름)가 글자 자리와 겹치는지
+  hitsText(z, x, y, rad) {
+    const nx = Math.max(z.x0, Math.min(x, z.x1)), ny = Math.max(z.y0, Math.min(y, z.y1));
+    return Math.hypot(x - nx, y - ny) < rad;
+  },
   scatter() {
-    const { width, height } = $('#stage').getBoundingClientRect();
+    const sr = $('#stage').getBoundingClientRect(), { width, height } = sr;
+    const z = this.textZone(sr);
     this.bubbles.forEach((b) => {
-      b.x = Math.random() * (width - b.size);
-      b.y = Math.random() * (height - b.size - 60);
+      for (let t = 0; t < 200; t++) { // 처음 자리가 글자와 겹치지 않게
+        b.x = Math.random() * (width - b.size);
+        b.y = Math.random() * (height - b.size - 60);
+        if (!this.hitsText(z, sr.left + b.x + b.size / 2, sr.top + b.y + b.size / 2, b.size / 2)) break;
+      }
       const a = Math.random() * Math.PI * 2;
       b.vx = Math.cos(a) * CONFIG.driftSpeed;
       b.vy = Math.sin(a) * CONFIG.driftSpeed;
@@ -268,17 +285,19 @@ const Home = {
     }
     const k = Math.max(0.5, Math.min(1, Math.min(r.width, r.height) / 760));
     const pts = [];
+    const z = this.textZone(r);
     WORKS.forEach((w) => {
       const rad = (CONFIG.size[w.tier] * k) / 2;
       let best = null, bestGap = -Infinity;
       for (let t = 0; t < 300; t++) {
         const p = { x: r.left + rad + 10 + Math.random() * (r.width - 2 * rad - 20),
                     y: r.top + rad + 10 + Math.random() * (r.height - 2 * rad - 80), rad };
+        if (this.hitsText(z, p.x, p.y, rad)) continue; // 글자 자리는 피함
         const gap = Math.min(Infinity, ...pts.map((q) => Math.hypot(q.x - p.x, q.y - p.y) - q.rad - p.rad));
         if (gap > bestGap) { best = p; bestGap = gap; }
         if (gap > 24) break; // 충분히 떨어진 자리
       }
-      pts.push(best);
+      pts.push(best || { x: r.left + rad + 10, y: r.top + rad + 10, rad });
     });
     return pts;
   },
