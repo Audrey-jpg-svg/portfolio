@@ -202,6 +202,7 @@ function route() {
   }
   Badge.update();
   Badge.free = false;
+  if (target === 'playground' && typeof Desk !== 'undefined' && Desk.el) requestAnimationFrame(() => Desk.layout()); // 바탕화면 아이콘 자리 잡기
   setTimeout(() => Badge.settle(), 40); // 페이지가 바뀌면 토끼 제자리(홈은 문구 위)로, 색도 다시 고름
 }
 window.addEventListener('hashchange', route);
@@ -802,7 +803,7 @@ const Desk = {
     // 시계
     const tick = () => { const d = new Date(); $('#deskClock').textContent = d.toTimeString().slice(0, 5); };
     tick(); setInterval(tick, 10000);
-    this.layout();
+    this.layout(); setTimeout(() => this.layout(), 120); // 처음 열 때 한 번 더 (크기 감지가 늦을 때 대비)
     // 바탕화면 크기가 바뀌거나 처음 보일 때 아이콘, 창 자리 다시 잡기
     new ResizeObserver(() => { this.layout(); this.wins.forEach((w) => this.fit(w)); }).observe(this.el);
     window.addEventListener('hashchange', () => setTimeout(() => this.layout(), 30));
