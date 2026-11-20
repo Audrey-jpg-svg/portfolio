@@ -1044,7 +1044,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; heig
 }
 
 /* 메뉴바: 위쪽 메뉴(헤더) 아래에서 시작, 아이콘과 같은 왼쪽 여백 */
-.desk-bar { top: var(--nav-h); padding: 0 96px 0 18px; border-top: 1.5px solid var(--on-panel, var(--paper)); }
+.desk-bar { top: var(--nav-h); padding: 0 18px; border-top: 1.5px solid var(--on-panel, var(--paper)); }
 /* 창: 크기를 자유롭게 (실험 화면이 창을 꽉 채움) */
 .dwin { overflow: hidden; }
 .dwin .exp-screen { flex: 1; aspect-ratio: auto; min-height: 0; }
