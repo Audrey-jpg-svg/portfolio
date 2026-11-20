@@ -631,6 +631,172 @@ const Project = {
   },
 };
 
+/* ---------- 4. PLAYGROUND: 바탕화면 ---------- */
+// 아이콘 더블클릭(터치는 한 번) → 바탕화면 안에 창이 열림. 창 제목줄, 아이콘은 끌어서 옮김
+const DESK_APPS = [
+  ...ARCHIVE.map((x) => ({ ...x, icon: { 'network-map.html': 'network', 'cheese-cups.html': 'cheese', 'window-maker.html': 'window', 'halftone-maker.html': 'halftone', 'retro-desktop-maker.html': 'retro' }[x.file] })),
+  { name: 'bunny.zip', icon: 'bunny', kind: 'bunny' },
+  { name: 'piñata again', icon: 'pinata', kind: 'pinata' },
+];
+const Desk = {
+  z: 10, wins: new Map(), maxWins: 3,
+  init() {
+    this.el = $('#desk'); this.iconsEl = $('#deskIcons');
+    const art = $('#deskIconArt').content;
+    const bf1 = document.querySelector('#homeBadge .bf-1');
+    DESK_APPS.forEach((app, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'desk-icon';
+      const svg = art.querySelector(`[data-icon="${app.icon}"]`).cloneNode(true);
+      svg.setAttribute('aria-hidden', 'true');
+      if (app.icon === 'bunny' && bf1) svg.innerHTML = bf1.outerHTML.replace(/class="[^"]*"/, '');
+      b.appendChild(svg);
+      b.insertAdjacentHTML('beforeend', `<span>${app.name}</span>`);
+      b.setAttribute('aria-label', `Open ${app.name}`);
+      this.iconsEl.appendChild(b);
+      app.btn = b;
+      this.dragIcon(b, app);
+    });
+    // 바탕 빈 곳 누르면 선택 해제
+    this.el.addEventListener('pointerdown', (e) => { if (e.target === this.el || e.target === this.iconsEl) this.select(null); });
+    // 시계
+    const tick = () => { const d = new Date(); $('#deskClock').textContent = d.toTimeString().slice(0, 5); };
+    tick(); setInterval(tick, 10000);
+    this.layout();
+    // 바탕화면 크기가 바뀌거나 처음 보일 때 아이콘, 창 자리 다시 잡기
+    new ResizeObserver(() => { this.layout(); this.wins.forEach((w) => this.fit(w)); }).observe(this.el);
+    window.addEventListener('hashchange', () => setTimeout(() => this.layout(), 30));
+    this.hopper();
+  },
+  // 아이콘 처음 자리: 왼쪽 위부터 세로로 쌓고 넘치면 옆 줄로 (옮긴 아이콘은 그 자리 유지)
+  layout() {
+    const r = this.el.getBoundingClientRect();
+    if (!r.width) return;
+    const top = 52, cw = 104, ch = 100, rows = Math.max(1, Math.floor((r.height - top - 70) / ch));
+    DESK_APPS.forEach((app, i) => {
+      if (app.moved) return this.clampIcon(app);
+      const col = Math.floor(i / rows), row = i % rows;
+      app.btn.style.left = (18 + col * cw) + 'px';
+      app.btn.style.top = (top + row * ch) + 'px';
+    });
+  },
+  clampIcon(app) {
+    const b = app.btn, W = this.el.clientWidth, H = this.el.clientHeight;
+    b.style.left = Math.max(0, Math.min(parseFloat(b.style.left), W - b.offsetWidth)) + 'px';
+    b.style.top = Math.max(32, Math.min(parseFloat(b.style.top), H - b.offsetHeight)) + 'px';
+  },
+  select(b) { this.iconsEl.querySelectorAll('.desk-icon').forEach((x) => x.classList.toggle('on', x === b)); },
+  dragIcon(b, app) {
+    let st = null, moved = false;
+    b.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      st = { x: e.clientX, y: e.clientY, l: parseFloat(b.style.left), t: parseFloat(b.style.top) }; moved = false;
+      b.setPointerCapture(e.pointerId); this.select(b);
+    });
+    b.addEventListener('pointermove', (e) => {
+      if (!st) return;
+      const dx = e.clientX - st.x, dy = e.clientY - st.y;
+      if (!moved && Math.hypot(dx, dy) < 5) return;
+      moved = true; app.moved = true; b.classList.add('dragging');
+      b.style.left = st.l + dx + 'px'; b.style.top = st.t + dy + 'px'; this.clampIcon(app);
+    });
+    b.addEventListener('pointerup', (e) => {
+      if (!st) return; st = null; b.classList.remove('dragging');
+      if (!moved && e.pointerType !== 'mouse') this.open(app); // 터치는 한 번 탭으로 열기
+    });
+    b.addEventListener('dblclick', () => { if (!moved) this.open(app); });
+    b.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.open(app); } });
+  },
+  open(app) {
+    if (app.kind === 'pinata') return Intro.show(true);
+    if (this.wins.has(app.name)) return this.focus(this.wins.get(app.name));
+    // 너무 많이 열면 제일 오래된 창부터 닫음 (실험이 무거워서)
+    if (this.wins.size >= this.maxWins) this.close(this.wins.values().next().value);
+    const w = document.createElement('div');
+    w.className = 'dwin' + (app.kind === 'bunny' ? ' dwin-small' : '');
+    w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', app.name);
+    const full = app.file ? `<button type="button" class="dwin-btn dwin-full" aria-label="크게 보기" title="크게 보기"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>` : '';
+    const body = app.kind === 'bunny'
+      ? `<div class="dwin-bunny"><svg viewBox="0 466 240 209" aria-hidden="true">${app.btn.querySelector('svg').innerHTML}</svg><p class="dwin-cap">©audrey</p>
+         <p>A tiny bunny that lives on your Mac desktop. It sits still when your computer is calm, and hops faster as it gets busy. Click to change its color, drag to move it.</p>
+         <a class="dwin-dl" href="downloads/Desktop-Bunny-mac.zip" download>Download for Mac</a></div>`
+      : `<div class="exp-screen"><iframe src="playground/${encodeURIComponent(app.file)}" title="${app.name}" allow="camera; microphone; fullscreen; clipboard-write"></iframe></div>`;
+    w.innerHTML = `<div class="dwin-bar"><span>${app.name}</span>${full}<button type="button" class="dwin-btn dwin-x" aria-label="Close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${body}`;
+    this.el.appendChild(w);
+    w.app = app; this.wins.set(app.name, w);
+    // 처음 자리: 조금씩 계단식으로
+    const n = this.wins.size - 1;
+    w.style.left = '0px'; w.style.top = '0px';
+    this.fit(w); // 크기 먼저 정하고
+    // 아이콘을 덜 가리게 오른쪽 위에서 시작
+    w.style.left = (this.el.clientWidth - w.offsetWidth - 24 - n * 28) + 'px';
+    w.style.top = (52 + n * 28) + 'px';
+    this.fit(w); this.focus(w); this.dragWin(w);
+    w.querySelector('.dwin-x').addEventListener('click', () => this.close(w));
+    if (app.file) w.querySelector('.dwin-full').addEventListener('click', () => { this.close(w); openExp(app); });
+    w.addEventListener('pointerdown', () => this.focus(w));
+    w.animate([{ transform: 'scale(.92)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+  },
+  // 창 크기: 실험은 1440x900 화면을 통째로 줄여서 넣음
+  fit(w) {
+    const W = this.el.clientWidth, H = this.el.clientHeight;
+    if (!w.classList.contains('dwin-small')) {
+      const ww = Math.min(W * 0.78, (H - 120) * 1440 / 900 + 0);
+      w.style.width = Math.max(260, ww) + 'px';
+      const sc = w.querySelector('.exp-screen');
+      sc.style.setProperty('--s', sc.clientWidth / 1440);
+    }
+    w.style.left = Math.max(0, Math.min(parseFloat(w.style.left), W - w.offsetWidth)) + 'px';
+    w.style.top = Math.max(30, Math.min(parseFloat(w.style.top), H - w.offsetHeight)) + 'px';
+  },
+  focus(w) { this.wins.forEach((x) => x.classList.toggle('front', x === w)); w.style.zIndex = ++this.z; },
+  close(w) { if (!w) return; this.wins.delete(w.app.name); w.remove(); },
+  dragWin(w) {
+    const bar = w.querySelector('.dwin-bar'); let st = null;
+    bar.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.dwin-btn')) return;
+      st = { x: e.clientX, y: e.clientY, l: parseFloat(w.style.left), t: parseFloat(w.style.top) };
+      bar.setPointerCapture(e.pointerId); w.classList.add('moving');
+    });
+    bar.addEventListener('pointermove', (e) => {
+      if (!st) return;
+      w.style.left = st.l + e.clientX - st.x + 'px'; w.style.top = st.t + e.clientY - st.y + 'px'; this.fit(w);
+    });
+    const end = () => { st = null; w.classList.remove('moving'); };
+    bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+  },
+  // 바탕화면 아래를 가끔 깡총깡총 돌아다니는 토끼 (누르면 색 바뀜)
+  hopper() {
+    const h = $('#deskHopper'), src = document.querySelector('#homeBadge .bunny-jump');
+    if (!src) return;
+    const svg = src.cloneNode(true); svg.classList.remove('bunny-top'); svg.removeAttribute('style');
+    h.appendChild(svg);
+    // 누를 때마다 컬러 모드 색 중 패널 색과 구분되는 색으로 바뀜 (바꾸는 동안 얌전히 앉아 있음)
+    let ci = 0, x = 40, dir = 1, until = 0, hop = false;
+    const usable = () => {
+      const cs = getComputedStyle(document.documentElement), v = (k) => cs.getPropertyValue(k).trim().toLowerCase();
+      const out = [];
+      for (const k of ['--on-panel', '--point', '--paper', '--ink', '--body']) { const c = v(k); if (c && c !== v('--stone') && !out.includes(c)) out.push(c); }
+      return out;
+    };
+    h.addEventListener('click', () => { const c = usable(); ci = (ci + 1) % c.length; h.style.setProperty('--hop', c[ci]); hop = false; h.classList.remove('running'); until = performance.now() + 2500; });
+    window.addEventListener('hashchange', () => { ci = 0; h.style.removeProperty('--hop'); });
+    let last = performance.now();
+    const step = (now) => {
+      const dt = Math.min(50, now - last); last = now;
+      if (this.el.offsetParent !== null) {
+        const W = this.el.clientWidth - h.offsetWidth;
+        if (now > until) { hop = !hop; until = now + (hop ? 1200 + Math.random() * 2400 : 2000 + Math.random() * 4000); if (hop && Math.random() < .4) dir = -dir; }
+        if (hop) { x += dir * dt * 0.09; if (x < 0 || x > W) { dir = -dir; x = Math.max(0, Math.min(W, x)); } }
+        h.classList.toggle('running', hop); h.classList.toggle('left', dir < 0);
+        h.style.left = x + 'px';
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  },
+};
+
 /* ---------- 0. INTRO: 피냐타 ---------- */
 const Intro = {
   hits: 0,
@@ -754,43 +920,10 @@ function boot() {
   Work.init();
   Work.fillTitlePanel();
   Badge.init();
-  const ul = $('#archiveList');
-  // 첫 줄 패널: 실험 이름을 누르면 그 실험 줄로 스크롤
-  // 그 아래: 실험마다 한 줄씩, 오른쪽 패널에서 바로 실행 (화면에 가까워지면 불러옴)
-  const expList = $('#expList');
-  ARCHIVE.forEach((x, i) => {
-    const id = 'exp-' + x.file.replace('.html', '');
-    const li = document.createElement('li');
-    li.innerHTML = `<button type="button" class="exp-open">${x.name}</button>`;
-    li.querySelector('button').addEventListener('click', () => document.getElementById(id).scrollIntoView({ behavior: 'smooth' }));
-    ul.appendChild(li);
-    const row = document.createElement('div');
-    row.className = 'split-row exp-row';
-    row.id = id;
-    row.innerHTML = `
-      <div class="split-left">
-        <h2 class="item-title">${x.name}</h2>
-        ${x.desc ? `<p class="item-desc">${x.desc}</p>` : ''}
-      </div>
-      <div class="split-right panel exp-panel">
-        <div class="exp-screen"><iframe src="playground/${encodeURIComponent(x.file)}" title="${x.name}" loading="lazy" allow="camera; microphone; fullscreen; clipboard-write"></iframe></div>
-        <button type="button" class="exp-full" aria-label="${x.name} 크게 보기" title="크게 보기">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>
-        </button>
-      </div>`;
-    row.querySelector('.exp-full').addEventListener('click', () => openExp(x));
-    expList.appendChild(row);
-  });
-  // 실험 화면을 데스크톱 창 크기(1440x900) 그대로 띄우고, 패널 너비에 맞게 통째로 줄여서 다 보이게
-  const fitOne = (el) => { if (el.clientWidth) el.style.setProperty('--s', el.clientWidth / 1440); };
-  const fitAll = () => document.querySelectorAll('#expList .exp-screen').forEach(fitOne);
-  const fitExp = new ResizeObserver((items) => items.forEach((it) => fitOne(it.target)));
-  document.querySelectorAll('#expList .exp-screen').forEach((el) => fitExp.observe(el));
-  window.addEventListener('resize', fitAll);
-  window.addEventListener('hashchange', () => setTimeout(fitAll, 50)); // 숨겨져 있던 Playground가 보일 때
-  setTimeout(fitAll, 100); // 처음 열었을 때
+  Desk.init();
   // 실험 창 열기/닫기 (닫으면 실행도 멈추게 비움)
   const modal = $('#expModal'), expFrame = $('#expFrame');
+  window.openExp = openExp;
   function openExp(x) {
     $('#expTitle').textContent = x.name;
     expFrame.src = 'playground/' + encodeURIComponent(x.file);
@@ -836,10 +969,6 @@ function boot() {
   });
   $('#intro').addEventListener('pointerleave', () => stickCur.classList.remove('live'));
   $('#skipBtn').addEventListener('click', () => Intro.finish(false));
-  $('#replayBtn').addEventListener('click', () => Intro.show(true));
-  // Desktop bunny 패널: 우상단 토끼의 첫 장면을 그대로 가져와 보여줌
-  const bf1 = document.querySelector('#homeBadge .bf-1');
-  if (bf1) $('#deskBunny').innerHTML = bf1.outerHTML.replace(/class="[^"]*"/, '');
   // 이력서: 파일이 생기면 CV_URL에 경로를 넣으면 다운로드됨. 지금은 잠깐 Coming soon 표시
   const cv = $('#cvBtn');
   cv.addEventListener('click', () => {

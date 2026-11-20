@@ -999,3 +999,60 @@ html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; heig
 .panel-bunny path { fill: var(--on-panel, var(--paper)); }
 .panel-bunny figcaption { font-family: 'Unbounded', sans-serif; font-size: 13px; color: var(--on-panel, var(--paper)); }
 .dl-btn:hover { transform: translateY(3px); }
+
+/* =========================================================
+   Playground = 바탕화면 (아이콘 더블클릭 → 창)
+   ========================================================= */
+.desk-row .split-left .desk-intro { font-family: 'Unbounded', sans-serif; font-size: clamp(14px, 1.15vw, 17px); line-height: 1.6; color: var(--body); max-width: 30em; margin: 28px 0 0; }
+.desk { position: relative; overflow: hidden; padding: 0 !important; display: block !important; min-height: 100vh; user-select: none; -webkit-user-select: none; }
+.desk-bar { position: absolute; inset: 0 0 auto 0; height: 30px; display: flex; justify-content: space-between; align-items: center; padding: 0 16px; font-family: 'Unbounded', sans-serif; font-size: 12px; color: var(--on-panel, var(--paper)); border-bottom: 1.5px solid var(--on-panel, var(--paper)); z-index: 2; }
+.desk-icons { position: absolute; inset: 0; }
+.desk-icon { all: unset; position: absolute; width: 92px; display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; color: var(--on-panel, var(--paper)); touch-action: none; }
+.desk-icon svg { width: 52px; height: 52px; fill: currentColor; overflow: visible; transition: transform .15s; }
+.desk-icon svg[data-icon="bunny"] { width: 60px; }
+.desk-icon span { font-family: 'Unbounded', sans-serif; font-size: 11px; line-height: 1.3; text-align: center; padding: 2px 6px; }
+.desk-icon:hover svg { transform: translateY(-3px); }
+.desk-icon.on span { background: var(--on-panel, var(--paper)); color: var(--stone); }
+.desk-icon.dragging { cursor: grabbing; z-index: 5; }
+.desk-icon.dragging svg { transform: scale(1.08); }
+.desk-icon:focus-visible span { outline: 1.5px solid var(--on-panel, var(--paper)); }
+
+/* 창 */
+.dwin { position: absolute; background: var(--paper); border: 1.5px solid var(--ink); display: flex; flex-direction: column; z-index: 10; }
+.dwin-bar { height: 30px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 12px; border-bottom: 1.5px solid var(--ink); color: var(--ink); font-family: 'Unbounded', sans-serif; font-size: 12px; cursor: grab; touch-action: none; }
+.dwin-bar span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dwin.moving .dwin-bar { cursor: grabbing; }
+.dwin.moving iframe { pointer-events: none; }
+.dwin:not(.front) .dwin-bar { opacity: .6; }
+.dwin-btn { all: unset; width: 22px; height: 22px; cursor: pointer; color: var(--ink); display: grid; place-items: center; }
+.dwin-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dwin .exp-screen { position: relative; width: 100%; aspect-ratio: 1440 / 900; overflow: hidden; }
+.dwin .exp-screen iframe { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; border: 0; transform: scale(var(--s, .4)); transform-origin: 0 0; }
+.dwin-small { width: 300px; }
+.dwin-bunny { padding: 22px 22px 20px; display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--ink); }
+.dwin-bunny svg { width: 120px; height: auto; fill: var(--ink); }
+.dwin-bunny svg path { fill: var(--ink); }
+.dwin-cap { font-family: 'Unbounded', sans-serif; font-size: 10px; margin: 6px 0 14px; }
+.dwin-bunny p:not(.dwin-cap) { font-size: 13px; line-height: 1.55; margin: 0 0 16px; }
+.dwin-dl { font-family: 'Unbounded', sans-serif; font-size: 12px; color: var(--paper); background: var(--ink); padding: 9px 16px; text-decoration: none; }
+.dwin-dl:hover { background: var(--point); color: var(--point-text, var(--paper)); }
+
+/* 바탕화면 아래를 돌아다니는 토끼 */
+.desk-hopper { position: absolute; bottom: 14px; left: 40px; width: 58px; height: 51px; cursor: pointer; z-index: 3; }
+.desk-hopper svg { width: 100%; height: 100%; overflow: visible; }
+.desk-hopper.left svg { transform: scaleX(-1); }
+.desk-hopper path { fill: var(--hop, var(--on-panel)); }
+.desk-hopper .bf { visibility: hidden; }
+.desk-hopper .bf-1 { visibility: visible; }
+.desk-hopper.running .bf { animation: bunnyFrame .66s step-end infinite; }
+.desk-hopper .bf-2 { animation-delay: .11s !important; }
+.desk-hopper .bf-3 { animation-delay: .22s !important; }
+.desk-hopper .bf-4 { animation-delay: .33s !important; }
+.desk-hopper .bf-5 { animation-delay: .44s !important; }
+.desk-hopper .bf-6 { animation-delay: .55s !important; }
+
+@media (max-width: 899px) {
+  .desk { min-height: 86vh; }
+  .desk-icon { width: 80px; }
+  .desk-icon svg { width: 44px; height: 44px; }
+}

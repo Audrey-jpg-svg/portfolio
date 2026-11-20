@@ -80,39 +80,29 @@
 
     <!-- 4. PLAYGROUND -->
     <section class="page split-page" id="page-playground" hidden>
-      <div class="split-row split-title">
+      <!-- Playground = 바탕화면. 아이콘을 더블클릭(터치는 한 번)하면 창이 열림. 창, 아이콘은 끌어서 옮길 수 있음. app.js Desk가 채움 -->
+      <div class="split-row split-title desk-row">
         <div class="split-left">
           <h1 class="big">Playground</h1>
-          <p class="item-tag">Experiments</p>
+          <p class="desk-intro">If it doesn't exist, I make it.<br>Welcome to my desk, a collection of experiments in interaction. Double-click anything.</p>
           <hr class="rule">
         </div>
-        <div class="split-right panel">
-          <ul class="pill-list" id="archiveList"></ul>
+        <div class="split-right panel desk" id="desk">
+          <div class="desk-bar"><span>audrey's desk</span><span id="deskClock"></span></div>
+          <div class="desk-icons" id="deskIcons"></div>
+          <div class="desk-hopper" id="deskHopper" title="Click me"></div>
         </div>
       </div>
-      <!-- 실험 하나 = 한 줄 (왼쪽 글, 오른쪽 패널에서 바로 실행). app.js가 채움 -->
-      <div id="expList"></div>
-      <!-- 바탕화면 토끼 (맥 앱 다운로드) -->
-      <div class="split-row">
-        <div class="split-left">
-          <p class="item-tag">Desktop bunny</p>
-          <hr class="rule">
-        </div>
-        <div class="split-right panel">
-          <figure class="panel-bunny" aria-hidden="true"><svg id="deskBunny" viewBox="0 466 240 209"></svg><figcaption>©audrey</figcaption></figure>
-          <a class="replay-btn dl-btn" href="downloads/Desktop-Bunny-mac.zip" download aria-label="Download Desktop Bunny for Mac" title="Download for Mac"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10.5l5 5 5-5"/><path d="M5 20h14"/></svg></a>
-        </div>
-      </div>
-      <div class="split-row">
-        <div class="split-left">
-          <p class="item-tag">Break the piñata again</p>
-          <hr class="rule">
-        </div>
-        <div class="split-right panel">
-          <div class="panel-pinata" aria-hidden="true"><img src="images/pinata-felt.png" alt="" draggable="false"></div>
-          <button class="replay-btn" id="replayBtn" type="button" aria-label="Break the piñata again" title="Retry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
-        </div>
-      </div>
+      <!-- 아이콘 모양 (Desk가 가져다 씀) -->
+      <template id="deskIconArt">
+        <svg data-icon="network" viewBox="0 0 64 64"><g stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M14 46L32 16L52 38L14 46"/></g><circle cx="14" cy="46" r="8"/><circle cx="32" cy="16" r="8"/><circle cx="52" cy="38" r="8"/></svg>
+        <svg data-icon="cheese" viewBox="0 0 64 64"><path fill-rule="evenodd" d="M4 30L50 12L60 26L60 52L4 52Z M20 40a4 4 0 1 0 0.01 0Z M40 34a5 5 0 1 0 0.01 0Z M48 45a3 3 0 1 0 0.01 0Z M30 46a2.5 2.5 0 1 0 0.01 0Z"/><path d="M4 30L50 12L60 26Z" opacity=".55"/></svg>
+        <svg data-icon="window" viewBox="0 0 64 64"><path fill-rule="evenodd" d="M4 8h56v48H4Z M9 20h46v31H9Z"/><circle cx="11" cy="14" r="2.2" fill="var(--stone)"/><circle cx="18" cy="14" r="2.2" fill="var(--stone)"/></svg>
+        <svg data-icon="halftone" viewBox="0 0 64 64"><circle cx="10" cy="10" r="7.5"/><circle cx="32" cy="10" r="6"/><circle cx="54" cy="10" r="4.5"/><circle cx="10" cy="32" r="6"/><circle cx="32" cy="32" r="4.5"/><circle cx="54" cy="32" r="3"/><circle cx="10" cy="54" r="4.5"/><circle cx="32" cy="54" r="3"/><circle cx="54" cy="54" r="1.8"/></svg>
+        <svg data-icon="retro" viewBox="0 0 64 64"><path fill-rule="evenodd" d="M6 4h52a4 4 0 0 1 4 4v36a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z M10 10h44v28H10Z"/><path d="M26 48h12v6H26Z M16 54h32a2 2 0 0 1 2 2v2H14v-2a2 2 0 0 1 2-2Z"/><circle cx="52" cy="43" r="1.6" fill="var(--stone)"/></svg>
+        <svg data-icon="bunny" viewBox="0 466 240 209"></svg>
+        <svg data-icon="pinata" viewBox="0 0 64 64"><path transform="translate(0 20) scale(0.29)" d="{pd}"/><path d="M42 5L60 30" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="42" cy="5" r="4.5"/></svg>
+      </template>
     </section>
 
     <!-- 5. ABOUT -->
