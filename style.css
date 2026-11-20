@@ -1058,3 +1058,8 @@ body[data-page="playground"] .bunny-badge { cursor: grab; }
 
 /* 홈 'drag something interesting' 문구: 절반 크기 */
 .drop-text { font-size: clamp(11px, 1.6vw, 19px); }
+
+/* 토끼: 홈에서도 보임 (문구 위에 앉음) */
+body.on-home .home-badge { display: grid; }
+/* 토끼 누르면 뜨는 다운로드 창 */
+.bunny-pop { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 300; }

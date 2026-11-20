@@ -201,7 +201,8 @@ function route() {
     if (row) row.scrollIntoView({ block: 'start' });
   }
   Badge.update();
-  setTimeout(() => Badge.tone(), 60); // 페이지가 바뀌면 토끼 색 다시 고름
+  Badge.free = false;
+  setTimeout(() => Badge.settle(), 40); // 페이지가 바뀌면 토끼 제자리(홈은 문구 위)로, 색도 다시 고름
 }
 window.addEventListener('hashchange', route);
 
@@ -234,8 +235,9 @@ const Home = {
   // 'drag something interesting' 글자 자리 (화면 좌표, 여유 포함). 홈이 숨겨져 있으면 글자 크기로 어림
   textZone(r) {
     const t = $('#dropText').getBoundingClientRect();
-    if (t.width > 10) return { x0: t.left - 24, x1: t.right + 24, y0: t.top - 20, y1: t.bottom + 20 };
-    const fs = Math.max(20, Math.min(38, innerWidth * 0.032)), w = fs * 0.78 * 26, h = fs * 1.3;
+    const up = 70; // 문구 위에 앉은 토끼 자리까지 비워 둠
+    if (t.width > 10) return { x0: t.left - 24, x1: t.right + 24, y0: t.top - 20 - up, y1: t.bottom + 20 };
+    const fs = Math.max(11, Math.min(19, innerWidth * 0.016)), w = fs * 0.78 * 26, h = fs * 1.3 + up;
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2 - innerHeight * 0.03;
     return { x0: cx - w / 2 - 24, x1: cx + w / 2 + 24, y0: cy - h / 2 - 20, y1: cy + h / 2 + 20 };
   },
@@ -518,6 +520,25 @@ const Badge = {
     };
   },
   roaming() { return document.body.dataset.page === 'playground'; },
+  // 토끼의 제자리 (원래 우상단 기준 이동량). 홈에서는 'drag something interesting' 문구 위에 앉음
+  anchor() {
+    const t = document.body.dataset.page === 'home' && $('#dropText').getBoundingClientRect();
+    if (!t || !t.width) return { x: 0, y: 0 };
+    const b = document.getElementById('homeBadge');
+    const tr = b.style.transform; b.style.transform = '';
+    const r = b.getBoundingClientRect(); b.style.transform = tr;
+    return { x: t.left + t.width / 2 - (r.left + r.width / 2), y: t.top + t.height * 0.22 - r.bottom };
+  },
+  // 페이지가 바뀌거나 창 크기가 바뀌면 제자리로 (사용자가 옮겨 둔 자리는 같은 페이지 안에서는 유지)
+  settle(animate = true) {
+    if (this.roaming() || this.held) return;
+    const b = document.getElementById('homeBadge');
+    this.off = this.anchor();
+    b.classList.remove('running', 'left');
+    b.style.transition = animate ? 'transform .5s cubic-bezier(.3,1.3,.5,1)' : 'none';
+    this.place(this.off.x, this.off.y);
+    setTimeout(() => this.tone(), animate ? 520 : 30);
+  },
   drag() {
     const b = document.getElementById('homeBadge');
     let start = null, moved = false;
@@ -540,8 +561,10 @@ const Badge = {
       start = null; this.held = false; b.classList.remove('dragging', 'running');
       if (!moved) return;
       this.off = this.clamp(this.off.x + dx, this.off.y + dy);
-      if (!this.roaming() && Math.hypot(this.off.x, this.off.y) < 70) { // 제자리 근처 → 쏙 들어감
-        this.off = { x: 0, y: 0 };
+      const a = this.anchor();
+      this.free = true;
+      if (!this.roaming() && Math.hypot(this.off.x - a.x, this.off.y - a.y) < 70) { // 제자리 근처 → 쏙 들어감
+        this.off = a; this.free = false;
         b.style.transition = 'transform .35s cubic-bezier(.3,1.5,.5,1)';
       }
       this.place(this.off.x, this.off.y);
@@ -552,9 +575,13 @@ const Badge = {
     b.addEventListener('pointerup', end);
     b.addEventListener('pointercancel', end);
     // 끌고 놓은 건 클릭으로 안 셈. Playground에서는 홈으로 가지 않음
+    // 누르면 토끼 다운로드 창이 열림 (홈 이동은 이름 로고가 맡음). 끌고 놓은 건 클릭으로 안 셈
     b.addEventListener('click', (e) => {
-      if (moved || this.roaming()) { e.preventDefault(); moved = false; }
+      e.preventDefault();
+      if (moved) { moved = false; return; }
+      this.openWin();
     });
+    window.addEventListener('resize', () => { if (!this.free) this.settle(false); });
     this.roam();
   },
   // Playground에서는 화면 곳곳을 깡총깡총 돌아다님 (다른 페이지로 가면 제자리로 쏙)
@@ -565,12 +592,7 @@ const Badge = {
     const step = (now) => {
       const dt = Math.min(50, now - last); last = now;
       const on = this.roaming();
-      if (!on && was) { // Playground를 떠나면 원래 자리로
-        target = null; this.off = { x: 0, y: 0 };
-        b.classList.remove('running', 'left');
-        b.style.transition = 'transform .5s cubic-bezier(.3,1.3,.5,1)';
-        this.place(0, 0); setTimeout(() => this.tone(), 520);
-      }
+      if (!on && was) { target = null; this.settle(); } // Playground를 떠나면 제자리로
       was = on;
       if (on && !this.held && now > this.rest) {
         if (!target) {
@@ -601,6 +623,36 @@ const Badge = {
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
+  },
+  // 토끼 다운로드 창: Playground에서는 바탕화면 창으로, 다른 곳에서는 화면 가운데 떠 있는 창으로
+  openWin() {
+    if (this.roaming()) return Desk.open(DESK_APPS.find((x) => x.kind === 'bunny'));
+    let w = document.getElementById('bunnyPop');
+    if (w) { w.remove(); }
+    w = document.createElement('div');
+    w.id = 'bunnyPop'; w.className = 'dwin dwin-small bunny-pop front';
+    w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'bunny.zip');
+    w.innerHTML = `<div class="dwin-bar"><span>bunny.zip</span><button type="button" class="dwin-btn dwin-x" aria-label="Close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${bunnyBody()}`;
+    document.body.appendChild(w);
+    const close = () => { w.remove(); removeEventListener('keydown', esc); removeEventListener('hashchange', close); };
+    const esc = (e) => { if (e.key === 'Escape') close(); };
+    w.querySelector('.dwin-x').addEventListener('click', close);
+    addEventListener('keydown', esc); addEventListener('hashchange', close);
+    // 제목줄 끌어서 옮기기
+    const bar = w.querySelector('.dwin-bar'); let st = null;
+    bar.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.dwin-btn')) return;
+      const r = w.getBoundingClientRect();
+      st = { x: e.clientX - r.left, y: e.clientY - r.top }; bar.setPointerCapture(e.pointerId);
+      w.style.transform = 'none'; w.style.left = r.left + 'px'; w.style.top = r.top + 'px';
+    });
+    bar.addEventListener('pointermove', (e) => {
+      if (!st) return;
+      w.style.left = Math.max(0, Math.min(innerWidth - w.offsetWidth, e.clientX - st.x)) + 'px';
+      w.style.top = Math.max(0, Math.min(innerHeight - 30, e.clientY - st.y)) + 'px';
+    });
+    bar.addEventListener('pointerup', () => { st = null; });
+    w.animate([{ opacity: 0, scale: .92 }, { opacity: 1, scale: 1 }], { duration: 180, easing: 'cubic-bezier(.3,1.4,.5,1)' });
   },
   // 토끼 뒤에 깔린 색을 보고, 그 색과 가장 잘 구분되는 컬러 모드 색으로 토끼를 칠함
   toneSoon() {
@@ -685,6 +737,14 @@ const Project = {
 };
 
 /* ---------- 4. PLAYGROUND: 바탕화면 ---------- */
+// 토끼 다운로드 창 내용 (바탕화면 창, 떠 있는 창 같이 씀)
+function bunnyBody() {
+  const bf1 = document.querySelector('#homeBadge .bf-1');
+  const art = bf1 ? bf1.outerHTML.replace(/class="[^"]*"/, '') : '';
+  return `<div class="dwin-bunny"><svg viewBox="0 466 240 209" aria-hidden="true">${art}</svg><p class="dwin-cap">©audrey</p>
+    <p>A tiny bunny that lives on your Mac desktop. It sits still when your computer is calm, and hops faster as it gets busy. Click to change its color, drag to move it.</p>
+    <a class="dwin-dl" href="downloads/Desktop-Bunny-mac.zip" download>Download for Mac</a></div>`;
+}
 // 아이콘 더블클릭(터치는 한 번) → 바탕화면 안에 창이 열림. 창 제목줄, 아이콘은 끌어서 옮김
 const DESK_APPS = [
   ...ARCHIVE.map((x) => ({ ...x, icon: { 'network-map.html': 'network', 'cheese-cups.html': 'cheese', 'window-maker.html': 'window', 'halftone-maker.html': 'halftone', 'retro-desktop-maker.html': 'retro' }[x.file] })),
@@ -769,9 +829,7 @@ const Desk = {
     w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', app.name);
     const full = app.file ? `<button type="button" class="dwin-btn dwin-full" aria-label="크게 보기" title="크게 보기"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>` : '';
     const body = app.kind === 'bunny'
-      ? `<div class="dwin-bunny"><svg viewBox="0 466 240 209" aria-hidden="true">${app.btn.querySelector('svg').innerHTML}</svg><p class="dwin-cap">©audrey</p>
-         <p>A tiny bunny that lives on your Mac desktop. It sits still when your computer is calm, and hops faster as it gets busy. Click to change its color, drag to move it.</p>
-         <a class="dwin-dl" href="downloads/Desktop-Bunny-mac.zip" download>Download for Mac</a></div>`
+      ? bunnyBody()
       : `<div class="exp-screen"><iframe src="playground/${encodeURIComponent(app.file)}" title="${app.name}" allow="camera; microphone; fullscreen; clipboard-write"></iframe></div>`;
     w.innerHTML = `<div class="dwin-bar"><span>${app.name}</span>${full}<button type="button" class="dwin-btn dwin-x" aria-label="Close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${body}`;
     this.el.appendChild(w);
