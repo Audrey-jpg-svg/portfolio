@@ -810,7 +810,7 @@ const Desk = {
   },
   // 아이콘 처음 자리: 왼쪽 위부터 세로로 쌓고 넘치면 옆 줄로 (옮긴 아이콘은 그 자리 유지)
   // 아이콘 자리: 아이콘끼리 간격이 위아래 여백(G)보다 넉넉하게 (한 줄에 다 몰지 않고 여러 줄로 나눔)
-  // 세로: 메뉴바 아래 G, 바탕화면 아래 G 사이를 고르게. 가로 간격은 세로 간격과 같게
+  // 세로: 메뉴바 아래 G, 바탕화면 아래 G 사이를 고르게. 열 사이는 좁게
   layout() {
     const r = this.el.getBoundingClientRect();
     if (!r.width) return;
@@ -821,7 +821,7 @@ const Desk = {
     let rows = Math.max(1, Math.floor((span + minGap) / (iconH + minGap)));
     rows = Math.min(rows, DESK_APPS.length);
     const gap = rows > 1 ? (span - rows * iconH) / (rows - 1) : 0;
-    const pitch = iconH + gap, cw = boxW + Math.min(gap, 72);
+    const pitch = iconH + gap, cw = boxW + 12; // 열 사이는 좁게
     DESK_APPS.forEach((app, i) => {
       if (app.moved) return this.clampIcon(app);
       const col = Math.floor(i / rows), row = i % rows;
