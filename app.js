@@ -527,7 +527,7 @@ const Badge = {
     const b = document.getElementById('homeBadge');
     const tr = b.style.transform; b.style.transform = '';
     const r = b.getBoundingClientRect(); b.style.transform = tr;
-    return { x: t.left + t.width / 2 - (r.left + r.width / 2), y: t.top + t.height * 0.22 - r.bottom };
+    return { x: t.left + t.width / 2 - (r.left + r.width / 2), y: t.top - 6 - r.bottom, half: t.width / 2 - r.width / 2 }; // 문구에서 살짝 띄움
   },
   // 페이지가 바뀌거나 창 크기가 바뀌면 제자리로 (사용자가 옮겨 둔 자리는 같은 페이지 안에서는 유지)
   settle(animate = true) {
@@ -620,9 +620,32 @@ const Badge = {
         this.place(this.off.x, this.off.y);
         this.toneSoon();
       }
+      if (!on) this.playOnText(now, dt);
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
+  },
+  // 홈: 문구 위에서 좌우로 깡총깡총 놀다가 쉬다가. 동그라미를 끌면(문구가 커지면) 같이 커지고 멈춤
+  playOnText(now, dt) {
+    const b = document.getElementById('homeBadge');
+    const home = document.body.dataset.page === 'home' && !this.held && !this.free;
+    const big = home && $('#dropText').classList.contains('ready');
+    b.classList.toggle('big', big);
+    if (!home) { this.tx = 0; return; }
+    if (!this.a || now - (this.aAt || 0) > 400) { this.a = this.anchor(); this.aAt = now; } // 제자리는 가끔만 다시 잼
+    const a = this.a, half = Math.max(0, a.half || 0);
+    this.tx = this.tx || 0; this.tdir = this.tdir || 1;
+    if (big) { b.classList.remove('running'); }
+    else if (now > (this.trest || 0)) {
+      if (!this.tgo) { this.tgo = now + 900 + Math.random() * 1800; if (Math.random() < .5) this.tdir = -this.tdir; }
+      this.tx += this.tdir * dt * 0.07;
+      if (Math.abs(this.tx) > half) { this.tx = Math.sign(this.tx) * half; this.tdir = -this.tdir; }
+      b.classList.add('running'); b.classList.toggle('left', this.tdir < 0);
+      if (now > this.tgo) { this.tgo = 0; this.trest = now + 1200 + Math.random() * 2500; b.classList.remove('running'); }
+    }
+    this.off = { x: a.x + this.tx, y: a.y };
+    b.style.transition = 'none';
+    this.place(this.off.x, this.off.y);
   },
   // 토끼 다운로드 창: Playground에서는 바탕화면 창으로, 다른 곳에서는 화면 가운데 떠 있는 창으로
   openWin() {
