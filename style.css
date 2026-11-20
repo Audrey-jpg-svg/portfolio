@@ -1078,6 +1078,6 @@ body.on-home .home-badge { display: grid; }
 /* 컬러칩: 보이는 동그라미만 작게 (누르는 영역은 그대로) */
 .shuffle-chip, body:not(.on-home) .shuffle-chip { position: relative; background: transparent !important; }
 .shuffle-chip::before {
-  content: ""; position: absolute; inset: 21%; border-radius: 50%;
-  background: conic-gradient(#FFD4E7 0 20%, #F7A58F 0 40%, #1F6B2A 0 60%, #7563D8 0 80%, #A1F0EA 0);
+  content: ""; position: absolute; inset: 14%; border-radius: 50%;
+  background: var(--chip, conic-gradient(#FFD4E7 0 20%, #F7A58F 0 40%, #1F6B2A 0 60%, #7563D8 0 80%, #A1F0EA 0)); /* 색은 JS가 컬러 모드에 맞춰 칠함 */
 }

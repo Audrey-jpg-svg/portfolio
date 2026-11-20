@@ -44,7 +44,7 @@ function drawChip(key) {
   const keys = Object.keys(THEMES), step = 100 / keys.length;
   const ink = THEMES[document.documentElement.dataset.theme || DEFAULT_THEME].ink; // 나머지 조각은 지금 글자색으로 (흰색은 너무 튀어서)
   const stops = keys.map((k, i) => `${k === key ? THEMES[k].paper : ink} ${i * step}% ${(i + 1) * step}%`);
-  chip.style.background = `conic-gradient(${stops.join(', ')})`;
+  chip.style.setProperty("--chip", `conic-gradient(${stops.join(', ')})`);
 }
 // 색 조각이 시계 방향으로 한 칸씩 옮겨가며 새 모드 자리에 멈춤
 function moveChip(fromKey, toKey) {
