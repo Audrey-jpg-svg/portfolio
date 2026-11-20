@@ -612,7 +612,7 @@ const Badge = {
           b.style.transition = 'none';
         }
         const dx = target.x - this.off.x, dy = target.y - this.off.y, d = Math.hypot(dx, dy);
-        const v = 0.16 * dt; // 1초에 160px
+        const v = 0.08 * dt; // 1초에 80px
         b.classList.add('running'); b.classList.toggle('left', dx < 0);
         if (d <= v) {
           this.off = target; target = null;
