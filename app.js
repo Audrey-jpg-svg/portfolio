@@ -813,7 +813,7 @@ const Desk = {
   layout() {
     const r = this.el.getBoundingClientRect();
     if (!r.width) return;
-    const G = 28, cw = 104, minPitch = 96;
+    const G = 28, cw = 112, minPitch = 86;
     const top = this.top() + G, bottom = r.height - G;
     const iconH = Math.max(...DESK_APPS.map((a) => a.btn.offsetHeight || 90));
     const rows = Math.max(1, Math.min(DESK_APPS.length, Math.floor((bottom - top - iconH) / minPitch) + 1));

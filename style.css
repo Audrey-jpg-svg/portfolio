@@ -1099,3 +1099,9 @@ body.on-home .home-badge { display: grid; }
 .desk-row .split-left .desk-intro, .desk-intro .lead { font-size: 13px; line-height: 1.7; }
 .desk-row .desk-intro { max-width: none; }
 @media (min-width: 900px) { .desk-intro span { white-space: nowrap; } }
+
+/* 바탕화면 아이콘: 조금 작게 (아이콘끼리 여백 넉넉히) */
+.desk-icon svg { width: 40px; height: 40px; }
+.desk-icon svg[data-icon="bunny"] { width: 46px; }
+.desk-icon { gap: 7px; }
+@media (max-width: 899px) { .desk-icon svg { width: 34px; height: 34px; } .desk-icon svg[data-icon="bunny"] { width: 40px; } }
