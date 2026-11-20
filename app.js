@@ -863,7 +863,7 @@ const Desk = {
     w.app = app; this.wins.set(app.name, w);
     // 처음 자리: 조금씩 계단식으로
     const n = this.wins.size - 1;
-    w.insertAdjacentHTML('beforeend', '<div class="dwin-resize" aria-hidden="true"></div>');
+    w.insertAdjacentHTML('beforeend', ['nw', 'ne', 'sw', 'se'].map((c) => `<div class="dwin-resize r-${c}" data-c="${c}" aria-hidden="true"></div>`).join(''));
     w.style.left = '0px'; w.style.top = '0px';
     this.size(w); // 처음 크기 정하고
     // 아이콘을 덜 가리게 오른쪽 위에서 시작
@@ -903,23 +903,28 @@ const Desk = {
       f.style.width = sc.clientWidth / w.s + 'px'; f.style.height = sc.clientHeight / w.s + 'px';
     }
   },
-  // 오른쪽 아래 모서리를 끌어서 크기 조절
+  // 네 모서리 어디서든 끌어서 크기 조절 (왼쪽, 위쪽 모서리는 반대편을 고정한 채 늘어남)
   resizeWin(w) {
-    const h = w.querySelector('.dwin-resize'); let st = null;
-    h.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      st = { x: e.clientX, y: e.clientY, w: w.offsetWidth, h: w.offsetHeight };
-      h.setPointerCapture(e.pointerId); w.classList.add('moving'); this.focus(w);
+    w.querySelectorAll('.dwin-resize').forEach((h) => {
+      const c = h.dataset.c; let st = null;
+      h.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        st = { x: e.clientX, y: e.clientY, w: w.offsetWidth, h: w.offsetHeight, l: parseFloat(w.style.left), t: parseFloat(w.style.top) };
+        h.setPointerCapture(e.pointerId); w.classList.add('moving'); this.focus(w);
+      });
+      h.addEventListener('pointermove', (e) => {
+        if (!st) return;
+        const dx = e.clientX - st.x, dy = e.clientY - st.y, T = this.top();
+        const right = st.l + st.w, bottom = st.t + st.h;
+        if (c.includes('e')) w.style.width = Math.max(220, Math.min(this.el.clientWidth - st.l, st.w + dx)) + 'px';
+        if (c.includes('s')) w.style.height = Math.max(140, Math.min(this.el.clientHeight - st.t, st.h + dy)) + 'px';
+        if (c.includes('w')) { const l = Math.max(0, Math.min(right - 220, st.l + dx)); w.style.left = l + 'px'; w.style.width = right - l + 'px'; }
+        if (c.includes('n')) { const t = Math.max(T, Math.min(bottom - 140, st.t + dy)); w.style.top = t + 'px'; w.style.height = bottom - t + 'px'; }
+        this.fit(w);
+      });
+      const end = () => { st = null; w.classList.remove('moving'); };
+      h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
     });
-    h.addEventListener('pointermove', (e) => {
-      if (!st) return;
-      const W = this.el.clientWidth - parseFloat(w.style.left), H = this.el.clientHeight - parseFloat(w.style.top);
-      w.style.width = Math.max(220, Math.min(W, st.w + e.clientX - st.x)) + 'px';
-      w.style.height = Math.max(140, Math.min(H, st.h + e.clientY - st.y)) + 'px';
-      this.fit(w);
-    });
-    const end = () => { st = null; w.classList.remove('moving'); };
-    h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
   },
   focus(w) { this.wins.forEach((x) => x.classList.toggle('front', x === w)); w.style.zIndex = ++this.z; },
   close(w) { if (!w) return; this.wins.delete(w.app.name); w.remove(); },

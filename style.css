@@ -1081,3 +1081,10 @@ body.on-home .home-badge { display: grid; }
   content: ""; position: absolute; inset: 14%; border-radius: 50%;
   background: var(--chip, conic-gradient(#FFD4E7 0 20%, #F7A58F 0 40%, #1F6B2A 0 60%, #7563D8 0 80%, #A1F0EA 0)); /* 색은 JS가 컬러 모드에 맞춰 칠함 */
 }
+
+/* 창 크기 조절: 네 모서리 모두 (빗금은 오른쪽 아래에만 표시) */
+.dwin-resize.r-nw, .dwin-resize.r-ne, .dwin-resize.r-sw { background: none; width: 12px; height: 12px; }
+.dwin-resize.r-nw { left: 0; top: 0; right: auto; bottom: auto; cursor: nwse-resize; z-index: 3; }
+.dwin-resize.r-ne { right: 0; top: 0; bottom: auto; width: 8px; height: 8px; cursor: nesw-resize; z-index: 3; }
+.dwin-resize.r-sw { left: 0; bottom: 0; right: auto; cursor: nesw-resize; }
+.dwin { box-sizing: border-box; }
