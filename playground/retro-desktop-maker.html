@@ -145,6 +145,7 @@ button.primary{background:var(--acc);color:#fff;border-color:var(--acc)}
 </aside>
 <main><div id="wrap"><div id="stage"></div></div></main>
 
+<script src="retro-desktop-demo.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const stage=$('stage'),wrap=$('wrap');
@@ -439,7 +440,10 @@ function syncTb(){const t=tbState();$('tbOn').checked=t.on;$('tbColor').value=t.
 
 load();applyStage();render();renderLib();
 // 포트폴리오 데모: 열 때마다 미리 만들어 둔 작업 화면으로 시작 (retro-desktop-demo.json)
-fetch('retro-desktop-demo.json').then(r=>r.json()).then(d=>{S=d;sel=null;z=Math.max(1,...S.items.map(i=>i.z||1));load2();applyStage();render();renderLib();}).catch(()=>{});
+// (Safari에서 파일로 열면 fetch가 막혀서, 스크립트로 담아 둔 데모를 먼저 씀)
+const useDemo=d=>{S=JSON.parse(JSON.stringify(d));sel=null;z=Math.max(1,...S.items.map(i=>i.z||1));load2();applyStage();render();renderLib();};
+if(window.RETRO_DEMO)useDemo(window.RETRO_DEMO);
+else fetch('retro-desktop-demo.json').then(r=>r.json()).then(useDemo).catch(()=>{});
 
 // ---------- 슬라이더 옆 수치 입력 (모든 슬라이더에 자동 병기) ----------
 (()=>{
