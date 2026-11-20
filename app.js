@@ -809,16 +809,19 @@ const Desk = {
     window.addEventListener('hashchange', () => setTimeout(() => this.layout(), 30));
   },
   // 아이콘 처음 자리: 왼쪽 위부터 세로로 쌓고 넘치면 옆 줄로 (옮긴 아이콘은 그 자리 유지)
-  // 아이콘 자리: 메뉴바 아래 여백 = 바탕화면 아래 여백(G)으로 맞추고, 그 사이를 세로로 고르게 나눠 채움 (넘치면 옆 줄로)
+  // 아이콘 자리: 아이콘끼리 간격이 위아래 여백(G)보다 넉넉하게 (한 줄에 다 몰지 않고 여러 줄로 나눔)
+  // 세로: 메뉴바 아래 G, 바탕화면 아래 G 사이를 고르게. 가로 간격은 세로 간격과 같게
   layout() {
     const r = this.el.getBoundingClientRect();
     if (!r.width) return;
-    const G = 28, cw = 112, minPitch = 86;
-    const top = this.top() + G, bottom = r.height - G;
-    const iconH = Math.max(...DESK_APPS.map((a) => a.btn.offsetHeight || 90));
-    const rows = Math.max(1, Math.min(DESK_APPS.length, Math.floor((bottom - top - iconH) / minPitch) + 1));
-    // 마지막 줄 아이콘의 아래 끝이 bottom에 오도록 줄 간격을 늘림
-    const pitch = rows > 1 ? (bottom - top - iconH) / (rows - 1) : 0;
+    const G = 28, minGap = 44, boxW = 92;
+    const top = this.top() + G, bottom = r.height - G, span = bottom - top;
+    const iconH = Math.max(...DESK_APPS.map((a) => a.btn.offsetHeight || 80));
+    // 간격이 minGap 이상 나오는 가장 많은 줄 수
+    let rows = Math.max(1, Math.floor((span + minGap) / (iconH + minGap)));
+    rows = Math.min(rows, DESK_APPS.length);
+    const gap = rows > 1 ? (span - rows * iconH) / (rows - 1) : 0;
+    const pitch = iconH + gap, cw = boxW + Math.min(gap, 72);
     DESK_APPS.forEach((app, i) => {
       if (app.moved) return this.clampIcon(app);
       const col = Math.floor(i / rows), row = i % rows;
