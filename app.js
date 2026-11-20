@@ -502,52 +502,98 @@ const Badge = {
     this.drag();
   },
   // 토끼 끌어서 옮기기: 원하는 곳에 놓으면 그 자리에 있고, 원래 자리 근처(70px 안)에 놓으면 챡 제자리로
+  off: { x: 0, y: 0 },
+  held: false,
+  place(x, y) { const b = document.getElementById('homeBadge'); b.style.transform = x || y ? `translate(${x}px, ${y}px)` : ''; },
+  // 움직일 수 있는 범위: 원래 자리의 화면 가장자리 여백(위, 오른쪽)을 네 방향 모두 똑같이 지킴
+  clamp(x, y) {
+    const b = document.getElementById('homeBadge');
+    const t = b.style.transform; b.style.transform = '';
+    const r = b.getBoundingClientRect(); b.style.transform = t;
+    const vw = document.documentElement.clientWidth, vh = innerHeight;
+    const mx = vw - r.right, my = r.top; // 원래 오른쪽 여백, 위 여백
+    return {
+      x: Math.max(mx - r.left, Math.min(x, vw - mx - r.right)),
+      y: Math.max(my - r.top, Math.min(y, vh - my - r.bottom)),
+    };
+  },
+  roaming() { return document.body.dataset.page === 'playground'; },
   drag() {
     const b = document.getElementById('homeBadge');
-    let off = { x: 0, y: 0 }, start = null, moved = false;
-    const place = (x, y) => { b.style.transform = x || y ? `translate(${x}px, ${y}px)` : ''; };
-    // 움직일 수 있는 범위: 원래 자리의 화면 가장자리 여백(위, 오른쪽)을 네 방향 모두 똑같이 지킴
-    const clamp = (x, y) => {
-      const t = b.style.transform; b.style.transform = '';
-      const r = b.getBoundingClientRect(); b.style.transform = t;
-      const vw = document.documentElement.clientWidth, vh = innerHeight;
-      const mx = vw - r.right, my = r.top; // 원래 오른쪽 여백, 위 여백
-      return {
-        x: Math.max(mx - r.left, Math.min(x, vw - mx - r.right)),
-        y: Math.max(my - r.top, Math.min(y, vh - my - r.bottom)),
-      };
-    };
+    let start = null, moved = false;
     b.addEventListener('pointerdown', (e) => {
-      start = { x: e.clientX, y: e.clientY, ox: off.x, oy: off.y }; moved = false;
+      start = { x: e.clientX, y: e.clientY, ox: this.off.x, oy: this.off.y }; moved = false;
       b.setPointerCapture(e.pointerId); b.style.transition = 'none';
     });
     b.addEventListener('pointermove', (e) => {
       if (!start) return;
       const dx = e.clientX - start.x, dy = e.clientY - start.y;
       if (!moved && Math.hypot(dx, dy) < 5) return;
-      moved = true; b.classList.add('dragging', 'running');
-      const c = clamp(start.ox + dx, start.oy + dy);
-      place(c.x, c.y);
+      moved = true; this.held = true; b.classList.add('dragging', 'running');
+      const c = this.clamp(start.ox + dx, start.oy + dy);
+      this.place(c.x, c.y);
       this.toneSoon(); // 끄는 동안 바로바로 색 바꿈
     });
     const end = (e) => {
       if (!start) return;
       const dx = e.clientX - start.x, dy = e.clientY - start.y;
-      start = null; b.classList.remove('dragging', 'running');
+      start = null; this.held = false; b.classList.remove('dragging', 'running');
       if (!moved) return;
-      off = clamp(off.x + dx, off.y + dy);
-      if (Math.hypot(off.x, off.y) < 70) { // 제자리 근처 → 쏙 들어감
-        off = { x: 0, y: 0 };
+      this.off = this.clamp(this.off.x + dx, this.off.y + dy);
+      if (!this.roaming() && Math.hypot(this.off.x, this.off.y) < 70) { // 제자리 근처 → 쏙 들어감
+        this.off = { x: 0, y: 0 };
         b.style.transition = 'transform .35s cubic-bezier(.3,1.5,.5,1)';
       }
-      place(off.x, off.y);
+      this.place(this.off.x, this.off.y);
+      this.rest = performance.now() + 1500; // 놓으면 잠깐 쉬었다가 다시 돌아다님
       this.toneSoon();
       setTimeout(() => this.tone(), 380);
     };
     b.addEventListener('pointerup', end);
     b.addEventListener('pointercancel', end);
-    // 끌고 놓은 건 홈으로 가는 클릭으로 안 셈
-    b.addEventListener('click', (e) => { if (moved) { e.preventDefault(); moved = false; } });
+    // 끌고 놓은 건 클릭으로 안 셈. Playground에서는 홈으로 가지 않음
+    b.addEventListener('click', (e) => {
+      if (moved || this.roaming()) { e.preventDefault(); moved = false; }
+    });
+    this.roam();
+  },
+  // Playground에서는 화면 곳곳을 깡총깡총 돌아다님 (다른 페이지로 가면 제자리로 쏙)
+  roam() {
+    const b = document.getElementById('homeBadge');
+    let target = null, last = performance.now(), was = false;
+    this.rest = 0;
+    const step = (now) => {
+      const dt = Math.min(50, now - last); last = now;
+      const on = this.roaming();
+      if (!on && was) { // Playground를 떠나면 원래 자리로
+        target = null; this.off = { x: 0, y: 0 };
+        b.classList.remove('running', 'left');
+        b.style.transition = 'transform .5s cubic-bezier(.3,1.3,.5,1)';
+        this.place(0, 0); setTimeout(() => this.tone(), 520);
+      }
+      was = on;
+      if (on && !this.held && now > this.rest) {
+        if (!target) {
+          const vw = document.documentElement.clientWidth, vh = innerHeight;
+          target = this.clamp(-Math.random() * vw, Math.random() * vh);
+          b.style.transition = 'none';
+        }
+        const dx = target.x - this.off.x, dy = target.y - this.off.y, d = Math.hypot(dx, dy);
+        const v = 0.16 * dt; // 1초에 160px
+        b.classList.add('running'); b.classList.toggle('left', dx < 0);
+        if (d <= v) {
+          this.off = target; target = null;
+          b.classList.remove('running');
+          this.rest = now + 900 + Math.random() * 2600; // 도착하면 잠깐 앉아 쉼
+        } else {
+          this.off = { x: this.off.x + dx / d * v, y: this.off.y + dy / d * v };
+        }
+        this.place(this.off.x, this.off.y);
+        this.toneSoon();
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   },
   // 토끼 뒤에 깔린 색을 보고, 그 색과 가장 잘 구분되는 컬러 모드 색으로 토끼를 칠함
   toneSoon() {
@@ -666,13 +712,12 @@ const Desk = {
     // 바탕화면 크기가 바뀌거나 처음 보일 때 아이콘, 창 자리 다시 잡기
     new ResizeObserver(() => { this.layout(); this.wins.forEach((w) => this.fit(w)); }).observe(this.el);
     window.addEventListener('hashchange', () => setTimeout(() => this.layout(), 30));
-    this.hopper();
   },
   // 아이콘 처음 자리: 왼쪽 위부터 세로로 쌓고 넘치면 옆 줄로 (옮긴 아이콘은 그 자리 유지)
   layout() {
     const r = this.el.getBoundingClientRect();
     if (!r.width) return;
-    const top = 52, cw = 104, ch = 100, rows = Math.max(1, Math.floor((r.height - top - 70) / ch));
+    const top = this.top() + 22, cw = 104, ch = 100, rows = Math.max(1, Math.floor((r.height - top - 70) / ch));
     DESK_APPS.forEach((app, i) => {
       if (app.moved) return this.clampIcon(app);
       const col = Math.floor(i / rows), row = i % rows;
@@ -683,7 +728,7 @@ const Desk = {
   clampIcon(app) {
     const b = app.btn, W = this.el.clientWidth, H = this.el.clientHeight;
     b.style.left = Math.max(0, Math.min(parseFloat(b.style.left), W - b.offsetWidth)) + 'px';
-    b.style.top = Math.max(32, Math.min(parseFloat(b.style.top), H - b.offsetHeight)) + 'px';
+    b.style.top = Math.max(this.top(), Math.min(parseFloat(b.style.top), H - b.offsetHeight)) + 'px';
   },
   select(b) { this.iconsEl.querySelectorAll('.desk-icon').forEach((x) => x.classList.toggle('on', x === b)); },
   dragIcon(b, app) {
@@ -726,28 +771,63 @@ const Desk = {
     w.app = app; this.wins.set(app.name, w);
     // 처음 자리: 조금씩 계단식으로
     const n = this.wins.size - 1;
+    w.insertAdjacentHTML('beforeend', '<div class="dwin-resize" aria-hidden="true"></div>');
     w.style.left = '0px'; w.style.top = '0px';
-    this.fit(w); // 크기 먼저 정하고
+    this.size(w); // 처음 크기 정하고
     // 아이콘을 덜 가리게 오른쪽 위에서 시작
     w.style.left = (this.el.clientWidth - w.offsetWidth - 24 - n * 28) + 'px';
-    w.style.top = (52 + n * 28) + 'px';
-    this.fit(w); this.focus(w); this.dragWin(w);
+    w.style.top = (this.top() + 14 + n * 28) + 'px';
+    this.fit(w); this.focus(w); this.dragWin(w); this.resizeWin(w);
     w.querySelector('.dwin-x').addEventListener('click', () => this.close(w));
     if (app.file) w.querySelector('.dwin-full').addEventListener('click', () => { this.close(w); openExp(app); });
     w.addEventListener('pointerdown', () => this.focus(w));
     w.animate([{ transform: 'scale(.92)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.3,1.4,.5,1)' });
   },
-  // 창 크기: 실험은 1440x900 화면을 통째로 줄여서 넣음
-  fit(w) {
-    const W = this.el.clientWidth, H = this.el.clientHeight;
-    if (!w.classList.contains('dwin-small')) {
-      const ww = Math.min(W * 0.78, (H - 120) * 1440 / 900 + 0);
-      w.style.width = Math.max(260, ww) + 'px';
-      const sc = w.querySelector('.exp-screen');
-      sc.style.setProperty('--s', sc.clientWidth / 1440);
+  // 메뉴바 아래 = 아이콘, 창이 들어갈 수 있는 맨 위
+  top() { const bar = this.el.querySelector('.desk-bar'); return bar.offsetTop + bar.offsetHeight; },
+  // 처음 크기: 실험은 1440x900 화면을 통째로 줄여서 넣고, 그 배율(s)을 기억해 둠
+  size(w) {
+    const W = this.el.clientWidth, H = this.el.clientHeight - this.top();
+    if (w.classList.contains('dwin-small')) {
+      w.style.width = '300px'; w.style.height = 'auto';
+      w.style.height = Math.min(H - 20, w.offsetHeight) + 'px';
+    } else {
+      const ww = Math.max(260, Math.min(W * 0.78, (H - 60) * 1440 / 900));
+      w.s = (ww - 3) / 1440;
+      w.style.width = ww + 'px'; w.style.height = (900 * w.s + 33) + 'px';
     }
+  },
+  // 창을 바탕화면 안에 두고, 실험 화면은 창 크기만큼 넓어지거나 좁아짐 (배율은 그대로라 진짜 창처럼 내용이 다시 배치됨)
+  fit(w) {
+    const W = this.el.clientWidth, H = this.el.clientHeight, T = this.top();
+    w.style.width = Math.min(w.offsetWidth, W) + 'px';
+    w.style.height = Math.min(w.offsetHeight, H - T) + 'px';
     w.style.left = Math.max(0, Math.min(parseFloat(w.style.left), W - w.offsetWidth)) + 'px';
-    w.style.top = Math.max(30, Math.min(parseFloat(w.style.top), H - w.offsetHeight)) + 'px';
+    w.style.top = Math.max(T, Math.min(parseFloat(w.style.top), H - w.offsetHeight)) + 'px';
+    const sc = w.querySelector('.exp-screen');
+    if (sc && w.s) {
+      const f = sc.querySelector('iframe');
+      sc.style.setProperty('--s', w.s);
+      f.style.width = sc.clientWidth / w.s + 'px'; f.style.height = sc.clientHeight / w.s + 'px';
+    }
+  },
+  // 오른쪽 아래 모서리를 끌어서 크기 조절
+  resizeWin(w) {
+    const h = w.querySelector('.dwin-resize'); let st = null;
+    h.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      st = { x: e.clientX, y: e.clientY, w: w.offsetWidth, h: w.offsetHeight };
+      h.setPointerCapture(e.pointerId); w.classList.add('moving'); this.focus(w);
+    });
+    h.addEventListener('pointermove', (e) => {
+      if (!st) return;
+      const W = this.el.clientWidth - parseFloat(w.style.left), H = this.el.clientHeight - parseFloat(w.style.top);
+      w.style.width = Math.max(220, Math.min(W, st.w + e.clientX - st.x)) + 'px';
+      w.style.height = Math.max(140, Math.min(H, st.h + e.clientY - st.y)) + 'px';
+      this.fit(w);
+    });
+    const end = () => { st = null; w.classList.remove('moving'); };
+    h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
   },
   focus(w) { this.wins.forEach((x) => x.classList.toggle('front', x === w)); w.style.zIndex = ++this.z; },
   close(w) { if (!w) return; this.wins.delete(w.app.name); w.remove(); },
@@ -764,36 +844,6 @@ const Desk = {
     });
     const end = () => { st = null; w.classList.remove('moving'); };
     bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
-  },
-  // 바탕화면 아래를 가끔 깡총깡총 돌아다니는 토끼 (누르면 색 바뀜)
-  hopper() {
-    const h = $('#deskHopper'), src = document.querySelector('#homeBadge .bunny-jump');
-    if (!src) return;
-    const svg = src.cloneNode(true); svg.classList.remove('bunny-top'); svg.removeAttribute('style');
-    h.appendChild(svg);
-    // 누를 때마다 컬러 모드 색 중 패널 색과 구분되는 색으로 바뀜 (바꾸는 동안 얌전히 앉아 있음)
-    let ci = 0, x = 40, dir = 1, until = 0, hop = false;
-    const usable = () => {
-      const cs = getComputedStyle(document.documentElement), v = (k) => cs.getPropertyValue(k).trim().toLowerCase();
-      const out = [];
-      for (const k of ['--on-panel', '--point', '--paper', '--ink', '--body']) { const c = v(k); if (c && c !== v('--stone') && !out.includes(c)) out.push(c); }
-      return out;
-    };
-    h.addEventListener('click', () => { const c = usable(); ci = (ci + 1) % c.length; h.style.setProperty('--hop', c[ci]); hop = false; h.classList.remove('running'); until = performance.now() + 2500; });
-    window.addEventListener('hashchange', () => { ci = 0; h.style.removeProperty('--hop'); });
-    let last = performance.now();
-    const step = (now) => {
-      const dt = Math.min(50, now - last); last = now;
-      if (this.el.offsetParent !== null) {
-        const W = this.el.clientWidth - h.offsetWidth;
-        if (now > until) { hop = !hop; until = now + (hop ? 1200 + Math.random() * 2400 : 2000 + Math.random() * 4000); if (hop && Math.random() < .4) dir = -dir; }
-        if (hop) { x += dir * dt * 0.09; if (x < 0 || x > W) { dir = -dir; x = Math.max(0, Math.min(W, x)); } }
-        h.classList.toggle('running', hop); h.classList.toggle('left', dir < 0);
-        h.style.left = x + 'px';
-      }
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
   },
 };
 
