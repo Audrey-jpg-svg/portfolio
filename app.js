@@ -575,8 +575,9 @@ const Badge = {
     b.addEventListener('pointerup', end);
     b.addEventListener('pointercancel', end);
     // 마우스를 갖다 대면 그 자리에 멈춰 앉음
-    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { this.hover = true; b.classList.remove('running'); } });
-    b.addEventListener('pointerleave', () => { this.hover = false; });
+    // (뛰던 자세 그대로 얼음! 동작만 멈추고 장면은 그대로 둠)
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && this.roaming()) { this.hover = true; b.classList.add('frozen'); } });
+    b.addEventListener('pointerleave', () => { this.hover = false; b.classList.remove('frozen'); });
     // 끌고 놓은 건 클릭으로 안 셈. Playground에서는 홈으로 가지 않음
     // 누르면 토끼 다운로드 창이 열림 (홈 이동은 이름 로고가 맡음). 끌고 놓은 건 클릭으로 안 셈
     b.addEventListener('click', (e) => {

@@ -1069,8 +1069,8 @@ body.on-home .home-badge { display: grid; }
 .bunny-badge.big .bunny-jump { transform: scale(1.18); }
 .bunny-badge.big.left .bunny-jump { transform: scale(-1.18, 1.18); }
 
-/* Playground: 마우스 올리면 토끼가 멈춰 앉음 (제자리 뛰기 애니메이션도 끔) */
-body[data-page="playground"] .bunny-badge:hover:not(.dragging) .bf { animation: none; }
+/* Playground: 마우스 올리면 토끼가 뛰던 자세 그대로 얼음 */
+.bunny-badge.frozen .bf { animation-play-state: paused !important; }
 /* 토끼 다운로드 창 설명: 문장마다 줄을 나누고 줄 길이를 고르게 */
 .dwin-desc span { display: block; text-wrap: balance; }
 .dwin-desc span + span { margin-top: 6px; }
