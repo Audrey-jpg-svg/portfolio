@@ -1088,3 +1088,9 @@ body.on-home .home-badge { display: grid; }
 .dwin-resize.r-ne { right: 0; top: 0; bottom: auto; width: 8px; height: 8px; cursor: nesw-resize; z-index: 3; }
 .dwin-resize.r-sw { left: 0; bottom: 0; right: auto; cursor: nesw-resize; }
 .dwin { box-sizing: border-box; }
+
+/* Playground 소개글: 문장마다 줄을 나누고 줄 길이를 고르게, 첫 문장은 조금 크게 */
+.desk-row .desk-intro { max-width: 24em; }
+.desk-intro span { display: block; text-wrap: balance; }
+.desk-intro span + span { margin-top: .7em; }
+.desk-intro .lead { font-size: 1.25em; line-height: 1.4; margin-bottom: .2em; }
