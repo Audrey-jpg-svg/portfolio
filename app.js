@@ -232,7 +232,7 @@ const Home = {
     Object.keys(DOMAINS).forEach((k) => legend.appendChild(chip(k, (key) => this.setFilter(key))));
   },
 
-  // 'drag something interesting' 글자 자리 (화면 좌표, 여유 포함). 홈이 숨겨져 있으면 글자 크기로 어림
+  // 'drop something interesting here' 글자 자리 (화면 좌표, 여유 포함). 홈이 숨겨져 있으면 글자 크기로 어림
   textZone(r) {
     const t = $('#dropText').getBoundingClientRect();
     const up = 70; // 문구 위에 앉은 토끼 자리까지 비워 둠
@@ -520,7 +520,7 @@ const Badge = {
     };
   },
   roaming() { return document.body.dataset.page === 'playground'; },
-  // 토끼의 제자리 (원래 우상단 기준 이동량). 홈에서는 'drag something interesting' 문구 위에 앉음
+  // 토끼의 제자리 (원래 우상단 기준 이동량). 홈에서는 'drop something interesting here' 문구 위에 앉음
   anchor() {
     const t = document.body.dataset.page === 'home' && $('#dropText').getBoundingClientRect();
     if (!t || !t.width) return { x: 0, y: 0 };
