@@ -237,7 +237,7 @@ const Home = {
     const t = $('#dropText').getBoundingClientRect();
     const up = 70; // 문구 위에 앉은 토끼 자리까지 비워 둠
     if (t.width > 10) return { x0: t.left - 24, x1: t.right + 24, y0: t.top - 20 - up, y1: t.bottom + 20 };
-    const fs = Math.max(13, Math.min(23, innerWidth * 0.02)), w = fs * 0.78 * 26, h = fs * 1.3 + up;
+    const fs = Math.max(13, Math.min(23, innerWidth * 0.02)), w = fs * 0.78 * 31, h = fs * 1.3 + up;
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2 - innerHeight * 0.03;
     return { x0: cx - w / 2 - 24, x1: cx + w / 2 + 24, y0: cy - h / 2 - 20, y1: cy + h / 2 + 20 };
   },
