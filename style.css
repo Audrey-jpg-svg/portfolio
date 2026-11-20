@@ -1074,3 +1074,10 @@ body.on-home .home-badge { display: grid; }
 /* 토끼 다운로드 창 설명: 문장마다 줄을 나누고 줄 길이를 고르게 */
 .dwin-desc span { display: block; text-wrap: balance; }
 .dwin-desc span + span { margin-top: 6px; }
+
+/* 컬러칩: 보이는 동그라미만 작게 (누르는 영역은 그대로) */
+.shuffle-chip, body:not(.on-home) .shuffle-chip { position: relative; background: transparent !important; }
+.shuffle-chip::before {
+  content: ""; position: absolute; inset: 21%; border-radius: 50%;
+  background: conic-gradient(#FFD4E7 0 20%, #F7A58F 0 40%, #1F6B2A 0 60%, #7563D8 0 80%, #A1F0EA 0);
+}
