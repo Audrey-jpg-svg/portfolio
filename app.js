@@ -809,15 +809,21 @@ const Desk = {
     window.addEventListener('hashchange', () => setTimeout(() => this.layout(), 30));
   },
   // 아이콘 처음 자리: 왼쪽 위부터 세로로 쌓고 넘치면 옆 줄로 (옮긴 아이콘은 그 자리 유지)
+  // 아이콘 자리: 메뉴바 아래 여백 = 바탕화면 아래 여백(G)으로 맞추고, 그 사이를 세로로 고르게 나눠 채움 (넘치면 옆 줄로)
   layout() {
     const r = this.el.getBoundingClientRect();
     if (!r.width) return;
-    const top = this.top() + 22, cw = 104, ch = 100, rows = Math.max(1, Math.floor((r.height - top - 70) / ch));
+    const G = 28, cw = 104, minPitch = 96;
+    const top = this.top() + G, bottom = r.height - G;
+    const iconH = Math.max(...DESK_APPS.map((a) => a.btn.offsetHeight || 90));
+    const rows = Math.max(1, Math.min(DESK_APPS.length, Math.floor((bottom - top - iconH) / minPitch) + 1));
+    // 마지막 줄 아이콘의 아래 끝이 bottom에 오도록 줄 간격을 늘림
+    const pitch = rows > 1 ? (bottom - top - iconH) / (rows - 1) : 0;
     DESK_APPS.forEach((app, i) => {
       if (app.moved) return this.clampIcon(app);
       const col = Math.floor(i / rows), row = i % rows;
       app.btn.style.left = (18 + col * cw) + 'px';
-      app.btn.style.top = (top + row * ch) + 'px';
+      app.btn.style.top = (top + row * pitch) + 'px';
     });
   },
   clampIcon(app) {
