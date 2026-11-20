@@ -574,6 +574,9 @@ const Badge = {
     };
     b.addEventListener('pointerup', end);
     b.addEventListener('pointercancel', end);
+    // 마우스를 갖다 대면 그 자리에 멈춰 앉음
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { this.hover = true; b.classList.remove('running'); } });
+    b.addEventListener('pointerleave', () => { this.hover = false; });
     // 끌고 놓은 건 클릭으로 안 셈. Playground에서는 홈으로 가지 않음
     // 누르면 토끼 다운로드 창이 열림 (홈 이동은 이름 로고가 맡음). 끌고 놓은 건 클릭으로 안 셈
     b.addEventListener('click', (e) => {
@@ -594,7 +597,7 @@ const Badge = {
       const on = this.roaming();
       if (!on && was) { target = null; this.settle(); } // Playground를 떠나면 제자리로
       was = on;
-      if (on && !this.held && now > this.rest) {
+      if (on && !this.held && !this.hover && now > this.rest) {
         if (!target) {
           const vw = document.documentElement.clientWidth, vh = innerHeight;
           // 좌우나 사선으로만 (수직에 가까운 방향은 다시 뽑음)
@@ -765,7 +768,7 @@ function bunnyBody() {
   const bf1 = document.querySelector('#homeBadge .bf-1');
   const art = bf1 ? bf1.outerHTML.replace(/class="[^"]*"/, '') : '';
   return `<div class="dwin-bunny"><svg viewBox="0 466 240 209" aria-hidden="true">${art}</svg><p class="dwin-cap">©audrey</p>
-    <p>A tiny bunny that lives on your Mac desktop. It sits still when your computer is calm, and hops faster as it gets busy. Click to change its color, drag to move it.</p>
+    <p class="dwin-desc"><span>A tiny bunny that lives on your Mac&nbsp;desktop.</span> <span>It sits still when your computer is calm, and hops faster as it gets&nbsp;busy.</span> <span>Click to change its color, drag to move&nbsp;it.</span></p>
     <a class="dwin-dl" href="downloads/Desktop-Bunny-mac.zip" download>Download for Mac</a></div>`;
 }
 // 아이콘 더블클릭(터치는 한 번) → 바탕화면 안에 창이 열림. 창 제목줄, 아이콘은 끌어서 옮김
