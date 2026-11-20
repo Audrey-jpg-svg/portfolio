@@ -575,7 +575,14 @@ const Badge = {
       if (on && !this.held && now > this.rest) {
         if (!target) {
           const vw = document.documentElement.clientWidth, vh = innerHeight;
-          target = this.clamp(-Math.random() * vw, Math.random() * vh);
+          // 좌우나 사선으로만 (수직에 가까운 방향은 다시 뽑음)
+          for (let k = 0; k < 20; k++) {
+            target = this.clamp(-Math.random() * vw, Math.random() * vh);
+            const tx = Math.abs(target.x - this.off.x), ty = Math.abs(target.y - this.off.y);
+            if (tx > 80 && ty <= tx * 1.1) break;
+          }
+          const tx = target.x - this.off.x, ty = target.y - this.off.y;
+          if (Math.abs(ty) > Math.abs(tx) * 1.1) target = { x: target.x, y: this.off.y + Math.sign(ty) * Math.abs(tx) * 1.1 };
           b.style.transition = 'none';
         }
         const dx = target.x - this.off.x, dy = target.y - this.off.y, d = Math.hypot(dx, dy);
