@@ -469,7 +469,7 @@ const Work = {
         <div class="split-left">
           <div class="title-line"><h2 class="item-title">${w.title}</h2></div>
           <hr class="rule">
-          <p class="item-desc">${DESC[w.id] || '<span class="muted">설명 준비 중</span>'}</p>
+          <p class="item-desc">${DESC[w.id] || '<span class="muted">Coming soon</span>'}</p>
           <p class="domain-tags small-tags">${w.domains.map((d) => `<span><i style="background:${DOMAINS[d].color}"></i>${DOMAINS[d].label}</span>`).join('')}</p>
         </div>
         <a class="split-right panel" href="#project/${w.id}" ></a>`;
@@ -490,9 +490,9 @@ const Work = {
 
 // 작업 한 줄 설명 (상세 내용은 v2에서)
 const DESC = {
-  jongno: '종로구의 4개 키워드를 명소와 연결해 키링과 파우치로 만든 웰컴키트.',
-  tinyworld: '생년월일로 오행과 띠를 읽어 나만의 만다라를 만드는 그래픽 툴.',
-  sweeten: '젤리에서 출발해 실제로 쓸 수 있게 만든 데스크테리어 시리즈.',
+  jongno: "A welcome kit of keyrings and pouches that links Jongno's four keywords to its landmarks.",
+  tinyworld: 'A graphic tool that reads the five elements and zodiac animal in your birth date to draw your own mandala.',
+  sweeten: 'A series of desk objects that started from jelly and became things you can actually use.',
 };
 
 /* ---------- 공통: 오른쪽 위 홈 버튼 (스크롤 = 한 바퀴) ---------- */
@@ -864,7 +864,7 @@ const Desk = {
     const w = document.createElement('div');
     w.className = 'dwin' + (app.kind === 'bunny' ? ' dwin-small' : '');
     w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', app.name);
-    const full = app.file ? `<button type="button" class="dwin-btn dwin-full" aria-label="크게 보기" title="크게 보기"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>` : '';
+    const full = app.file ? `<button type="button" class="dwin-btn dwin-full" aria-label="Expand" title="Expand"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>` : '';
     const body = app.kind === 'bunny'
       ? bunnyBody()
       : `<div class="exp-screen"><iframe src="playground/${encodeURIComponent(app.file)}" title="${app.name}" allow="camera; microphone; fullscreen; clipboard-write"></iframe></div>`;
