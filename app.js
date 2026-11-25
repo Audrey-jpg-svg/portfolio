@@ -121,7 +121,7 @@ const WORKS = [
   { id: 'ihatesweets', title: 'I hate sweets!',          domains: ['Interactive', 'Graphic'],           tier: 'sub' },
   { id: 'reflo',    title: 're:flo',                     domains: ['UXUI'],                             tier: 'sub' },
   { id: 'memes',    title: 'I LOVE MEMEs!',              domains: ['Graphic'],                          tier: 'sub' },
-  { id: 'wildwild', title: 'WILDWILD 5th Anniversary',   domains: ['Graphic', 'BX'],                    tier: 'sub' },
+  { id: 'wildwild', title: 'Client work',                 domains: ['Graphic', 'BX'],                    tier: 'sub' },
 ];
 
 // Playground 실험: 누르면 사이트 안 창에서 바로 실행 (파일은 playground 폴더)
