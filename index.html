@@ -50,15 +50,17 @@
     </section>
 
     <!-- 2. WORK: 왼쪽 글, 오른쪽 색 패널 -->
-    <section class="page split-page" id="page-work" hidden>
-      <div class="split-row split-title">
-        <div class="split-left">
-          <h1 class="big">Work</h1>
-          <div class="filters" id="workFilters"></div>
+    <section class="page" id="page-work" hidden>
+      <!-- Work: 작업 동그라미가 화면 가운데 한 줄로, 영역 칩은 홈처럼 아래에. 동그라미를 누르면 상세로. app.js Work가 채움 -->
+      <div class="work-stage">
+        <div class="work-line" id="workLine"></div>
+        <!-- 동그라미에 마우스를 올리면: 대표 이미지 + 한 줄 설명 -->
+        <div class="work-hover" id="workHover">
+          <img class="work-preview empty" id="workPreview" alt="">
+          <p class="work-caption" id="workCaption" aria-live="polite"></p>
         </div>
-        <div class="split-right title-panel" id="workTitlePanel"></div>
       </div>
-      <div id="workList"></div>
+      <div class="legend" id="workFilters"></div>
     </section>
 
     <!-- 3. PROJECT (상세: 뼈대만) -->
@@ -69,8 +71,10 @@
         <div>
           <h1 id="projectTitle"></h1>
           <p class="muted" id="projectDomains"></p>
+          <p class="project-desc" id="projectDesc"></p>
         </div>
       </div>
+      <div class="project-body" id="projectBody"></div>
       <div class="placeholder">Details coming soon</div>
       <nav class="project-pager" aria-label="Other works">
         <a class="pager-arrow" id="projectPrev" href="#" aria-label="Previous work"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
@@ -81,16 +85,36 @@
     <!-- 4. PLAYGROUND -->
     <section class="page split-page" id="page-playground" hidden>
       <!-- Playground = 바탕화면. 아이콘을 더블클릭(터치는 한 번)하면 창이 열림. 창, 아이콘은 끌어서 옮기고 창은 모서리로 크기 조절. app.js Desk가 채움 -->
-      <div class="split-row split-title desk-row">
-        <div class="split-left">
-          <h1 class="big">Playground</h1>
+      <!-- 아이맥 스테이지: 스크롤, 핀치, 키보드로 모니터에 다가가면 바탕화면(#desk)이 화면을 채움. app.js PG가 줌, Desk가 아이콘과 창을 담당 -->
+      <div class="pg-stage" id="pgStage">
+        <div class="pg-bg" id="pgBg"></div>
+        <div class="pg-glow"></div>
+        <div class="pg-vignette"></div>
+        <div class="pg-hint">
           <p class="item-tag">Experiments</p>
           <p class="desk-intro"><span class="lead">If it doesn't exist, I make&nbsp;it.</span><span>Welcome to my desk,<br>a collection of experiments in&nbsp;interaction.</span><span>Double-click&nbsp;anything.</span></p>
-          <hr class="rule">
         </div>
-        <div class="split-right panel desk" id="desk">
-          <div class="desk-bar"><span>audrey's desk</span><span id="deskClock"></span></div>
-          <div class="desk-icons" id="deskIcons"></div>
+        <div class="pg-rig" id="pgRig">
+          <div class="pg-floor"></div>
+          <div class="pg-stand"></div>
+          <div class="pg-monitor"><span class="pg-camera"></span></div>
+          <div class="pg-display">
+            <div class="desk-screen" id="desk">
+              <div class="desk-icons" id="deskIcons"></div>
+              <div class="dock" id="deskDock">
+              <img src="images/dock/finder.png" alt="Finder" title="Finder" draggable="false">
+              <img src="images/dock/launchpad.png" alt="Launchpad" title="Launchpad" draggable="false">
+              <img src="images/dock/figma.png" alt="Figma" title="Figma" draggable="false">
+              <img src="images/dock/photoshop.png" alt="Photoshop" title="Photoshop" draggable="false">
+              <img src="images/dock/illustrator.png" alt="Illustrator" title="Illustrator" draggable="false">
+              <img src="images/dock/blender.png" alt="Blender" title="Blender" draggable="false">
+              <img src="images/dock/claude.png" alt="Claude" title="Claude" draggable="false">
+              <img src="images/dock/safari.png" alt="Safari" title="Safari" draggable="false">
+              <img src="images/dock/terminal.png" alt="Terminal" title="Terminal" draggable="false">
+              </div>
+              <div class="pg-glass"></div>
+            </div>
+          </div>
         </div>
       </div>
       <!-- 아이콘 모양 (Desk가 가져다 씀) -->
@@ -101,6 +125,7 @@
         <svg data-icon="halftone" viewBox="0 0 64 64"><circle cx="10" cy="10" r="7.5"/><circle cx="32" cy="10" r="6"/><circle cx="54" cy="10" r="4.5"/><circle cx="10" cy="32" r="6"/><circle cx="32" cy="32" r="4.5"/><circle cx="54" cy="32" r="3"/><circle cx="10" cy="54" r="4.5"/><circle cx="32" cy="54" r="3"/><circle cx="54" cy="54" r="1.8"/></svg>
         <svg data-icon="retro" viewBox="0 0 64 64"><path fill-rule="evenodd" d="M6 4h52a4 4 0 0 1 4 4v36a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z M10 10h44v28H10Z"/><path d="M26 48h12v6H26Z M16 54h32a2 2 0 0 1 2 2v2H14v-2a2 2 0 0 1 2-2Z"/><circle cx="52" cy="43" r="1.6" fill="var(--stone)"/></svg>
         <svg data-icon="bunny" viewBox="0 466 240 209"></svg>
+        <svg data-icon="readme" viewBox="0 0 64 64"><path fill-rule="evenodd" d="M12 4h28l14 14v40a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M18 28h28v3.5H18Z M18 37h28v3.5H18Z M18 46h18v3.5H18Z"/><path d="M40 4v12a2 2 0 0 0 2 2h12Z" opacity=".55"/></svg>
         <svg data-icon="pinata" viewBox="0 0 64 64"><path fill-rule="evenodd" transform="translate(0 20) scale(0.29)" d="M135.78 92.43C135.34 96.15 139.36 100.54 140.97 103.80C145.65 113.28 153.55 132.97 144.21 141.87C140.13 145.76 134.88 146.00 129.60 146.00C122.53 146.00 114.98 147.09 109.28 141.98C105.08 138.22 103.66 132.75 101.42 127.80C97.38 118.83 91.29 110.78 81.00 109.04C67.26 106.71 57.44 114.95 50.89 126.20C46.74 133.34 43.76 141.73 35.40 144.86C23.06 149.48 4.56 144.95 4.69 129.40C4.75 123.23 6.32 116.74 8.48 111.00C9.67 107.83 12.30 104.13 11.82 100.69C8.79 95.40 2.24 94.06 0.53 87.20C-3.34 71.63 15.55 58.00 29.60 61.94C32.92 62.87 35.92 64.71 38.27 67.24C40.05 69.16 41.10 71.67 43.49 72.89C47.06 73.21 50.97 70.22 54.20 68.85C59.73 66.50 65.47 65.08 71.40 64.19C76.93 63.36 82.64 63.48 88.20 63.82C90.14 63.94 92.98 64.72 94.19 62.84C93.59 59.72 86.25 58.65 83.60 57.70C74.14 54.33 62.81 50.04 55.65 42.76C46.44 33.38 52.75 19.39 65.40 17.99C70.40 17.44 75.58 18.65 80.20 20.50C82.26 21.33 85.59 23.70 87.78 22.68C88.18 20.84 86.41 19.11 85.51 17.58C83.77 14.64 82.67 11.32 84.02 8.00C87.01 0.69 95.61 -1.31 102.60 0.87C114.15 4.48 122.94 14.44 129.08 24.40C131.43 28.22 132.41 33.17 135.11 36.68C137.33 39.57 141.47 40.74 144.38 42.82C151.40 47.85 159.53 56.40 159.97 65.60C160.42 74.85 155.63 83.71 147.20 87.83C143.97 89.41 137.85 89.48 135.78 92.43ZM142.80 62.00a5 5 0 1 0 -10.00 0a5 5 0 1 0 10.00 0Z"/><path d="M42 5L60 30" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="42" cy="5" r="4.5"/></svg>
       </template>
     </section>

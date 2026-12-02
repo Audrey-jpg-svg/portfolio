@@ -114,12 +114,11 @@ const DOMAINS = {
 
 // domains: [안쪽(주), 테두리, 가운데 점]
 const WORKS = [
-  { id: 'jongno',   title: '종로구 New BI merch design', domains: ['BX', 'Product', 'Graphic'],        tier: 'main' },
+  { id: 'jongno',   title: 'Jongno-gu New BI merch design',domains: ['BX', 'Product', 'Graphic'],        tier: 'main' },
   { id: 'tinyworld',title: 'Tiny World',                 domains: ['Interactive', 'UXUI', 'Graphic'],   tier: 'main' },
-  { id: 'sweeten',  title: 'sweeten your desk',          domains: ['Product', 'BX'],                    tier: 'main' },
-  { id: 'hombi',    title: 'Hombi',                      domains: ['UXUI', 'BX'],                       tier: 'main' },
+  { id: 'sweeten',  title: 'JELLY-O! sweeten your desk', domains: ['Product', 'BX'],                    tier: 'main' },
+  { id: 'towercat', title: 'Tower Cat',                  domains: ['Product', 'Interactive'],           tier: 'main' },
   { id: 'ihatesweets', title: 'I hate sweets!',          domains: ['Interactive', 'Graphic'],           tier: 'sub' },
-  { id: 'reflo',    title: 're:flo',                     domains: ['UXUI'],                             tier: 'sub' },
   { id: 'memes',    title: 'I LOVE MEMEs!',              domains: ['Graphic'],                          tier: 'sub' },
   { id: 'wildwild', title: 'Client work',                 domains: ['Graphic', 'BX'],                    tier: 'sub' },
 ];
@@ -203,6 +202,7 @@ function route() {
   Badge.update();
   Badge.free = false;
   if (target === 'playground' && typeof Desk !== 'undefined' && Desk.el) requestAnimationFrame(() => Desk.layout()); // 바탕화면 아이콘 자리 잡기
+  if (target === 'playground' && typeof PG !== 'undefined' && PG.stage) PG.enter(); // 들어올 때마다 멀리서 시작
   setTimeout(() => Badge.settle(), 40); // 페이지가 바뀌면 토끼 제자리(홈은 문구 위)로, 색도 다시 고름
 }
 window.addEventListener('hashchange', route);
@@ -345,7 +345,7 @@ const Home = {
         // 돌아왔을 때 가운데 문구를 가리지 않게, 이 동그라미는 바깥으로 튕겨 나가도록
         const a = Math.random() * Math.PI * 2;
         b.vx = Math.cos(a) * 9; b.vy = Math.sin(a) * 9;
-        location.hash = 'work/' + b.w.id; // 클릭 또는 가운데에 놓기: Work의 그 작업으로
+        location.hash = 'project/' + b.w.id; // 클릭 또는 가운데에 놓기: 그 작업 상세 페이지로 (뒤로 가기는 Home)
       }
     };
     b.el.addEventListener('pointerup', end);
@@ -440,59 +440,95 @@ const Home = {
 
 /* ---------- 2. WORK: 카테고리 필터 + 프로젝트 리스트 ---------- */
 const Work = {
-  // 고른 영역들 (여러 개 선택 가능). 비어 있으면 All
+  // 고른 영역들 (여러 개 선택 가능). 비어 있으면 전부
   picked: new Set(),
   set filter(v) { if (v === 'all') this.picked.clear(); },
   init() {
+    // 아래 영역 칩 (홈 범례와 같은 모양). 누를 때마다 켜고 끄기, 여러 개 가능
     const f = $('#workFilters');
     ['all', ...Object.keys(DOMAINS)].forEach((k) => f.appendChild(chip(k, (key) => {
       if (key === 'all') this.picked.clear();
-      else if (this.picked.has(key)) this.picked.delete(key);
-      else this.picked.add(key);
+      else if (this.picked.has(key)) this.picked.delete(key); else this.picked.add(key);
       this.render();
     })));
+    // 가운데 한 줄: 작업마다 동그라미 + 제목. 마우스를 올리면 아래에 한 줄 설명
+    const line = $('#workLine');
+    WORKS.forEach((w) => {
+      const a = document.createElement('a');
+      a.className = 'work-dot'; a.href = '#project/' + w.id; a.dataset.work = w.id;
+      // 이름 줄바꿈: 'Jongno-gu', 'JELLY-O!' 뒤에서 한 번씩 (둘째 줄은 더 나뉘지 않게)
+      const NAME_HTML = { jongno: 'Jongno-gu<br><span class="nowrap">New BI merch design</span>', sweeten: 'JELLY-O!<br><span class="nowrap">sweeten your desk</span>' };
+      a.innerHTML = `<span class="work-name">${NAME_HTML[w.id] || w.title}</span>`;
+      a.prepend(makeCircle(w, 100));
+      // 대표 이미지 = images/work/<id>/cover.webp (상세 이미지에서 골라 만든 것, 미리 불러 둠)
+      const cover = WORK_IMAGES[w.id] || WORK_COVERS.has(w.id) ? `images/work/${w.id}/${COVER_FILE[w.id] || 'cover.webp'}` : '';
+      if (cover) { const pre = new Image(); pre.src = cover; }
+      const show = () => {
+        $('#workCaption').innerHTML = DESC[w.id] || '';
+        const pv = $('#workPreview');
+        // 대표 이미지가 없어도 자리는 남겨서 설명 줄 높이가 같게
+        if (cover) { pv.src = cover; pv.alt = w.title; pv.classList.remove('empty'); } else { pv.removeAttribute('src'); pv.alt = ''; pv.classList.add('empty'); }
+        $('#workHover').classList.add('on'); line.classList.add('hovering'); a.classList.add('hot');
+      };
+      const hide = () => { $('#workCaption').innerHTML = ''; $('#workHover').classList.remove('on'); line.classList.remove('hovering'); a.classList.remove('hot'); };
+      a.addEventListener('mouseenter', show); a.addEventListener('mouseleave', hide);
+      a.addEventListener('focus', show); a.addEventListener('blur', hide);
+      line.appendChild(a);
+    });
+    this.size();
+    window.addEventListener('resize', () => this.size());
+  },
+  // 동그라미 크기: 한 줄에 다 들어가게 화면 폭에 맞춤 (주요 작업은 크게, 나머지는 작게)
+  size() {
+    const shown = WORKS.filter((w) => this.shows(w));
+    const vw = document.documentElement.clientWidth;
+    const mobile = vw < 760;
+    const gap = mobile ? 18 : Math.max(22, vw * 0.028);
+    const units = shown.reduce((n, w) => n + (w.tier === 'main' ? 1 : 0.68), 0) || 1;
+    const extra = (shown.some((w) => w.id === 'sweeten') ? 20 : 0) + (shown.some((w) => w.id === 'jongno') ? 40 : 0); // 줄바꿈 안 하는 긴 이름 줄이 차지하는 여분 폭
+    const avail = (mobile ? vw - 48 : vw * 0.88) - gap * (shown.length - 1) - extra;
+    const base = Math.max(44, Math.min(150, mobile ? 96 : avail / units));
+    $('#workLine').style.setProperty('--gap', gap + 'px');
+    $('#workLine').style.setProperty('--max', Math.round(shown.some((w) => w.tier === 'main') ? base : base * 0.68) + 'px');
+    document.querySelectorAll('#workLine .work-dot').forEach((a) => {
+      const w = WORKS.find((x) => x.id === a.dataset.work);
+      const size = Math.round(w.tier === 'main' ? base : base * 0.68);
+      a.style.setProperty('--size', size + 'px');
+      a.querySelector('.bubble').style.transform = `scale(${size / 100})`;
+    });
   },
   // 고른 영역 중 하나라도 속하면 보여 줌
   shows(w) { return !this.picked.size || w.domains.some((d) => this.picked.has(d)); },
   render() {
     document.querySelectorAll('#workFilters .chip').forEach((c) => c.classList.toggle('on', c.dataset.key === 'all' ? !this.picked.size : this.picked.has(c.dataset.key)));
-    // 첫 줄 패널의 동그라미도 고른 영역에 해당하는 것만 남김
-    document.querySelectorAll('#workTitlePanel [data-work]').forEach((el) => { el.hidden = !this.shows(WORKS.find((w) => w.id === el.dataset.work)); });
-    const list = $('#workList');
-    list.innerHTML = '';
-    // 작업 하나 = 한 줄 (왼쪽 글, 오른쪽 주 영역 색 패널)
-    WORKS.filter((w) => this.shows(w)).forEach((w) => {
-      const row = document.createElement('div');
-      row.className = 'split-row work-row';
-      row.id = 'work-' + w.id;
-      row.innerHTML = `
-        <div class="split-left">
-          <div class="title-line"><h2 class="item-title">${w.title}</h2></div>
-          <hr class="rule">
-          <p class="item-desc">${DESC[w.id] || '<span class="muted">Coming soon</span>'}</p>
-          <p class="domain-tags small-tags">${w.domains.map((d) => `<span><i style="background:${DOMAINS[d].color}"></i>${DOMAINS[d].label}</span>`).join('')}</p>
-        </div>
-        <a class="split-right panel" href="#project/${w.id}" ></a>`;
-      // 제목 옆: 제목 높이만 한 영역 동그라미
-      row.querySelector('.title-line').appendChild(makeCircle(w, 30));
-      const panel = row.querySelector('.split-right');
-      panel.appendChild(makeCircle(w, 220));
-      panel.insertAdjacentHTML('beforeend', '<span class="pill more-link">More</span>');
-      list.appendChild(row);
-    });
+    document.querySelectorAll('#workLine .work-dot').forEach((a) => { a.hidden = !this.shows(WORKS.find((w) => w.id === a.dataset.work)); });
+    this.size();
   },
-  // 첫 줄 오른쪽: 모든 작업 동그라미 모음
-  fillTitlePanel() {
-    const p = $('#workTitlePanel');
-    WORKS.forEach((w) => { const c = makeCircle(w, w.tier === 'main' ? 96 : 68); c.dataset.work = w.id; p.appendChild(c); });
-  },
+  fillTitlePanel() {}, // 예전 첫 줄 패널 (지금은 가운데 한 줄이 대신함)
 };
 
-// 작업 한 줄 설명 (상세 내용은 v2에서)
+// 상세 페이지 이미지 수 (images/work/<id>/01.jpg, 02.jpg ... Figma 보드에서 잘라 낸 것)
+const WORK_IMAGES = { towercat: 4, sweeten: 2, jongno: 6, wildwild: 4 };
+// 실제로 써 볼 수 있는 작업: 상세 페이지 맨 위에 진짜 웹을 띄우고, 짧은 설명 세 줄
+const WORK_LIVE = {
+  tinyworld: {
+    url: 'https://tiny-world-nu.vercel.app',
+    hero: 'images/work/tinyworld/hero.webp',      // 툴 전체 화면 캡처 (누르면 실제 툴로)
+    unfold: 5,                                       // 만다라 펼치기 단계 이미지 수 (Figma 'Unfold' 컴포넌트, 실제 툴처럼 안쪽부터 펼쳐짐)
+    photos: 'images/work/tinyworld/photos.webp',  // 만다라를 얹은 사진 카드
+  },
+};
+// 이미지는 없어도 Work 호버용 대표 이미지(cover.webp)가 있는 작업
+const WORK_COVERS = new Set(['tinyworld']);
+// 대표 이미지 파일이 cover.webp가 아닌 작업 (Tiny World는 직접 만든 보라색 로고 타이포)
+const COVER_FILE = { tinyworld: 'cover.svg' };
+
+// 작업 한 줄 설명
 const DESC = {
   jongno: "A welcome kit of keyrings and pouches that links Jongno's four keywords to its landmarks.",
   tinyworld: 'A graphic tool that reads the five elements and zodiac animal in your birth date to draw your own mandala.',
   sweeten: 'A series of desk objects that started from jelly and became things you can actually use.',
+  wildwild: 'Thumbnails, posters, and event graphics made during my internship at a performance production company.',
 };
 
 /* ---------- 공통: 오른쪽 위 홈 버튼 (스크롤 = 한 바퀴) ---------- */
@@ -753,6 +789,44 @@ const Project = {
     const w = WORKS[i];
     $('#projectTitle').textContent = w.title;
     $('#projectDomains').textContent = w.domains.map((d) => DOMAINS[d].label).join(', ');
+    // 설명 + 작업 이미지 (없으면 준비 중 문구)
+    $('#projectDesc').textContent = DESC[w.id] || '';
+    const n = WORK_IMAGES[w.id] || 0, body = $('#projectBody');
+    body.innerHTML = Array.from({ length: n }, (_, k) => `<img src="images/work/${w.id}/${String(k + 1).padStart(2, '0')}.webp" alt="${w.title} ${k + 1}" loading="${k ? 'lazy' : 'eager'}" decoding="async">`).join('');
+    const live = WORK_LIVE[w.id];
+    if (live) {
+      body.insertAdjacentHTML('afterbegin', `
+        <a class="live-hero" href="${live.url}" target="_blank" rel="noopener" aria-label="Open ${w.title}">
+          <img src="${live.hero}" alt="${w.title} screen">
+          <span class="live-cta">Try ${w.title}</span>
+        </a>
+        <div class="tw-unfold" role="img" aria-label="Mandala unfolding" title="Click to replay">${Array.from({ length: live.unfold }, (_, k) => `<img src="images/work/${w.id}/unfold-${k + 1}.webp" alt="">`).join('')}</div>
+        <img class="tw-photos" src="${live.photos}" alt="Photo cards with mandalas" loading="lazy">`);
+      // 만다라 펼치기: 화면에 들어오면 단계 이미지를 하나씩 켜며 안쪽에서 바깥으로 펼침.
+      // 다 펼친 뒤 잠깐 머물렀다가 처음부터 다시 (계속 반복, 다른 페이지로 가면 멈춤. 누르면 바로 다시)
+      const uf = body.querySelector('.tw-unfold');
+      const timers = [];
+      const play = () => {
+        timers.forEach(clearTimeout); timers.length = 0;
+        if (!uf.isConnected || document.body.dataset.page !== 'project') return;
+        const imgs = [...uf.querySelectorAll('img')];
+        imgs.forEach((im) => im.classList.remove('on'));
+        uf.classList.remove('grow'); void uf.offsetWidth; uf.classList.add('grow');
+        imgs.forEach((im, k) => timers.push(setTimeout(() => im.classList.add('on'), 150 + k * 420)));
+        timers.push(setTimeout(play, 150 + imgs.length * 420 + 1800));
+      };
+      uf.addEventListener('click', play);
+      const unfoldCheck = () => {
+        if (uf.dataset.played) return;
+        const r = uf.getBoundingClientRect();
+        if (r.top < innerHeight * 0.75 && r.bottom > 0) { uf.dataset.played = '1'; play(); }
+      };
+      window.removeEventListener('scroll', Project.unfoldCheck);
+      Project.unfoldCheck = unfoldCheck;
+      window.addEventListener('scroll', unfoldCheck, { passive: true });
+      setTimeout(unfoldCheck, 300);
+    }
+    $('#page-project .placeholder').hidden = n > 0 || !!live;
     const holder = $('#projectDot');
     holder.innerHTML = '';
     const c = makeCircle(w, 72); c.style.position = 'static'; c.style.cursor = 'default';
@@ -775,6 +849,7 @@ function bunnyBody() {
 }
 // 아이콘 더블클릭(터치는 한 번) → 바탕화면 안에 창이 열림. 창 제목줄, 아이콘은 끌어서 옮김
 const DESK_APPS = [
+  { name: 'read me.txt', icon: 'readme', kind: 'readme' }, // 소개글 (줌 전에는 왼쪽에, 줌 후에는 여기서 다시 읽기)
   ...ARCHIVE.map((x) => ({ ...x, icon: { 'network-map.html': 'network', 'cheese-cups.html': 'cheese', 'window-maker.html': 'window', 'halftone-maker.html': 'halftone', 'retro-desktop-maker.html': 'retro' }[x.file] })),
   { name: 'bunny.zip', icon: 'bunny', kind: 'bunny' },
   { name: 'piñata again', icon: 'pinata', kind: 'pinata' },
@@ -782,7 +857,7 @@ const DESK_APPS = [
 const Desk = {
   z: 10, wins: new Map(), maxWins: 3,
   init() {
-    this.el = $('#desk'); this.iconsEl = $('#deskIcons');
+    this.el = $('#desk'); this.iconsEl = $('#deskIcons'); this.dockEl = $('#deskDock');
     const art = $('#deskIconArt').content;
     const bf1 = document.querySelector('#homeBadge .bf-1');
     DESK_APPS.forEach((app, i) => {
@@ -800,9 +875,6 @@ const Desk = {
     });
     // 바탕 빈 곳 누르면 선택 해제
     this.el.addEventListener('pointerdown', (e) => { if (e.target === this.el || e.target === this.iconsEl) this.select(null); });
-    // 시계
-    const tick = () => { const d = new Date(); $('#deskClock').textContent = d.toTimeString().slice(0, 5); };
-    tick(); setInterval(tick, 10000);
     this.layout(); setTimeout(() => this.layout(), 120); // 처음 열 때 한 번 더 (크기 감지가 늦을 때 대비)
     // 바탕화면 크기가 바뀌거나 처음 보일 때 아이콘, 창 자리 다시 잡기
     new ResizeObserver(() => { this.layout(); this.wins.forEach((w) => this.fit(w)); }).observe(this.el);
@@ -812,10 +884,11 @@ const Desk = {
   // 아이콘 자리: 아이콘끼리 간격이 위아래 여백(G)보다 넉넉하게 (한 줄에 다 몰지 않고 여러 줄로 나눔)
   // 세로: 메뉴바 아래 G, 바탕화면 아래 G 사이를 고르게. 열 사이는 좁게
   layout() {
-    const r = this.el.getBoundingClientRect();
-    if (!r.width) return;
+    // 모니터가 확대, 축소(transform)돼도 값이 변하지 않게 clientWidth/Height로 잰다
+    const W0 = this.el.clientWidth, H0 = this.el.clientHeight;
+    if (!W0) return;
     const G = 28, minGap = 44, boxW = 92;
-    const top = this.top() + G, bottom = r.height - G, span = bottom - top;
+    const top = this.top() + G, bottom = H0 - G - this.dockH(), span = bottom - top;
     const iconH = Math.max(...DESK_APPS.map((a) => a.btn.offsetHeight || 80));
     // 간격이 minGap 이상 나오는 가장 많은 줄 수
     let rows = Math.max(1, Math.floor((span + minGap) / (iconH + minGap)));
@@ -849,11 +922,15 @@ const Desk = {
       moved = true; app.moved = true; b.classList.add('dragging');
       b.style.left = st.l + dx + 'px'; b.style.top = st.t + dy + 'px'; this.clampIcon(app);
     });
+    let lastUp = 0;
     b.addEventListener('pointerup', (e) => {
       if (!st) return; st = null; b.classList.remove('dragging');
-      if (!moved && e.pointerType !== 'mouse') this.open(app); // 터치는 한 번 탭으로 열기
+      if (moved) { lastUp = 0; return; }
+      if (e.pointerType !== 'mouse') return this.open(app); // 터치는 한 번 탭으로 열기
+      // 마우스: 0.45초 안에 두 번 누르면 열기 (브라우저 dblclick 이벤트에 의존하지 않음)
+      const now = performance.now();
+      if (now - lastUp < 450) { lastUp = 0; this.open(app); } else lastUp = now;
     });
-    b.addEventListener('dblclick', () => { if (!moved) this.open(app); });
     b.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.open(app); } });
   },
   open(app) {
@@ -862,13 +939,13 @@ const Desk = {
     // 너무 많이 열면 제일 오래된 창부터 닫음 (실험이 무거워서)
     if (this.wins.size >= this.maxWins) this.close(this.wins.values().next().value);
     const w = document.createElement('div');
-    w.className = 'dwin' + (app.kind === 'bunny' ? ' dwin-small' : '');
+    w.className = 'dwin' + (app.kind === 'bunny' || app.kind === 'readme' ? ' dwin-small' : '') + (app.kind === 'readme' ? ' dwin-readme-win' : '');
     w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', app.name);
-    const full = app.file ? `<button type="button" class="dwin-btn dwin-full" aria-label="Expand" title="Expand"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>` : '';
-    const body = app.kind === 'bunny'
-      ? bunnyBody()
+    const full = app.file ? `<button type="button" class="dwin-btn dwin-light green dwin-full" aria-label="Expand" title="Expand"></button>` : `<span class="dwin-light green off"></span>`;
+    const body = app.kind === 'bunny' ? bunnyBody()
+      : app.kind === 'readme' ? `<div class="dwin-readme">${$('.pg-hint .desk-intro').outerHTML}<p class="dwin-sign">Audrey</p></div>`
       : `<div class="exp-screen"><iframe src="playground/${encodeURIComponent(app.file)}" title="${app.name}" allow="camera; microphone; fullscreen; clipboard-write"></iframe></div>`;
-    w.innerHTML = `<div class="dwin-bar"><span>${app.name}</span>${full}<button type="button" class="dwin-btn dwin-x" aria-label="Close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${body}`;
+    w.innerHTML = `<div class="dwin-bar"><div class="dwin-lights"><button type="button" class="dwin-btn dwin-light red dwin-x" aria-label="Close" title="Close"></button><span class="dwin-light yellow off"></span>${full}</div><span class="dwin-title">${app.name}</span><span class="dwin-lights-pad"></span></div>${body}`;
     this.el.appendChild(w);
     w.app = app; this.wins.set(app.name, w);
     // 처음 자리: 조금씩 계단식으로
@@ -876,9 +953,10 @@ const Desk = {
     w.insertAdjacentHTML('beforeend', ['nw', 'ne', 'sw', 'se'].map((c) => `<div class="dwin-resize r-${c}" data-c="${c}" aria-hidden="true"></div>`).join(''));
     w.style.left = '0px'; w.style.top = '0px';
     this.size(w); // 처음 크기 정하고
-    // 아이콘을 덜 가리게 오른쪽 위에서 시작
-    w.style.left = (this.el.clientWidth - w.offsetWidth - 24 - n * 28) + 'px';
-    w.style.top = (this.top() + 14 + n * 28) + 'px';
+    // 맥처럼 화면 가운데에서 열리고, 여러 개를 열면 조금씩 계단식으로 (독 위쪽 영역의 가운데)
+    const availH = this.el.clientHeight - this.top() - this.dockH();
+    w.style.left = ((this.el.clientWidth - w.offsetWidth) / 2 + n * 26) + 'px';
+    w.style.top = (this.top() + Math.max(12, (availH - w.offsetHeight) / 2) + n * 26 - 10) + 'px';
     this.fit(w); this.focus(w); this.dragWin(w); this.resizeWin(w);
     w.querySelector('.dwin-x').addEventListener('click', () => this.close(w));
     if (app.file) w.querySelector('.dwin-full').addEventListener('click', () => { this.close(w); openExp(app); });
@@ -886,17 +964,19 @@ const Desk = {
     w.animate([{ transform: 'scale(.92)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.3,1.4,.5,1)' });
   },
   // 메뉴바 아래 = 아이콘, 창이 들어갈 수 있는 맨 위
-  top() { const bar = this.el.querySelector('.desk-bar'); return bar.offsetTop + bar.offsetHeight; },
+  top() { return 0; }, // 메뉴바를 없애서 맨 위부터 쓸 수 있음
+  // 아래 독이 차지하는 높이 (아이콘, 처음 창 크기가 독 뒤로 숨지 않게)
+  dockH() { const d = this.dockEl; return d && d.offsetHeight ? this.el.clientHeight - d.offsetTop : 0; },
   // 처음 크기: 실험은 1440x900 화면을 통째로 줄여서 넣고, 그 배율(s)을 기억해 둠
   size(w) {
-    const W = this.el.clientWidth, H = this.el.clientHeight - this.top();
+    const W = this.el.clientWidth, H = this.el.clientHeight - this.top() - this.dockH();
     if (w.classList.contains('dwin-small')) {
       w.style.width = '300px'; w.style.height = 'auto';
       w.style.height = Math.min(H - 20, w.offsetHeight) + 'px';
     } else {
-      const ww = Math.max(260, Math.min(W * 0.78, (H - 60) * 1440 / 900));
-      w.s = (ww - 3) / 1440;
-      w.style.width = ww + 'px'; w.style.height = (900 * w.s + 33) + 'px';
+      const ww = Math.max(260, Math.min(W * 0.78, (H - 80) * 1440 / 900));
+      w.s = (ww - 2) / 1440;
+      w.style.width = ww + 'px'; w.style.height = (900 * w.s + 40) + 'px';
     }
   },
   // 창을 바탕화면 안에 두고, 실험 화면은 창 크기만큼 넓어지거나 좁아짐 (배율은 그대로라 진짜 창처럼 내용이 다시 배치됨)
@@ -951,6 +1031,78 @@ const Desk = {
     });
     const end = () => { st = null; w.classList.remove('moving'); };
     bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+  },
+};
+
+/* ---------- 4-1. PLAYGROUND: 아이맥에 다가가기 ---------- */
+// 스크롤(트랙패드 두 손가락), 핀치, 키보드, 터치로 모니터에 다가가고, 화면이 꽉 차면 바탕화면(Desk)을 쓸 수 있음.
+// 화면 바깥(베젤, 배경)을 누르면 다시 멀어짐. 줌 전에는 화면이 눌리지 않고 모니터를 누르면 다가감.
+const PG = {
+  cur: 0, target: 0, p: 0, running: false, tx: 0, ty: 0, cx: 0, cy: 0,
+  ease: (t) => t * t * (3 - 2 * t),
+  lerp: (a, b, t) => a + (b - a) * t,
+  active: () => document.body.dataset.page === 'playground',
+  set(v) { this.target = Math.min(1, Math.max(0, v)); },
+  init() {
+    this.stage = $('#pgStage'); if (!this.stage) return;
+    this.rig = $('#pgRig'); this.bg = $('#pgBg'); this.glass = $('.pg-glass');
+    const st = this.stage;
+    window.addEventListener('wheel', (e) => {
+      if (!this.active()) return;
+      // 열린 창 위에서는 창 안 스크롤을 우선 (핀치는 브라우저 확대를 막고 줌으로 씀)
+      if (!e.ctrlKey && this.p > 0.9 && e.target.closest && e.target.closest('.dwin')) return;
+      e.preventDefault();
+      this.set(this.target + e.deltaY * (e.ctrlKey ? 0.012 : 0.0016));
+      this.settleSoon();
+      window.dispatchEvent(new Event('scroll')); // 오른쪽 위 토끼가 같이 반응하게
+    }, { passive: false });
+    let gs = 1; // Safari 트랙패드 핀치
+    window.addEventListener('gesturestart', (e) => { if (!this.active()) return; e.preventDefault(); gs = e.scale; });
+    window.addEventListener('gesturechange', (e) => { if (!this.active()) return; e.preventDefault(); this.set(this.target + (e.scale - gs) * 0.9); gs = e.scale; this.settleSoon(); });
+    window.addEventListener('keydown', (e) => {
+      if (!this.active() || e.target.closest('input, textarea, button, [contenteditable]')) return;
+      if (e.key === 'ArrowDown' || e.key === ' ' || e.key === '+' || e.key === '=') { e.preventDefault(); this.set(this.target + .15); }
+      if (e.key === 'ArrowUp' || e.key === '-') { e.preventDefault(); this.set(this.target - .15); }
+    });
+    let y0 = null; // 터치: 위아래로 끌기 (줌인된 화면 안에서는 아이콘, 창 조작 우선)
+    st.addEventListener('touchstart', (e) => { y0 = (this.p > 0.9 && e.target.closest('#desk')) ? null : e.touches[0].clientY; }, { passive: true });
+    st.addEventListener('touchmove', (e) => { if (y0 == null) return; const y = e.touches[0].clientY; this.set(this.target + (y0 - y) * 0.004); y0 = y; this.settleSoon(); }, { passive: true });
+    window.addEventListener('pointermove', (e) => { this.tx = (e.clientX / innerWidth - .5) * 2; this.ty = (e.clientY / innerHeight - .5) * 2; });
+    // 멀리 있을 땐 어디를 눌러도 다가가고(기울어진 모니터 위 클릭이 사파리에서 안 잡히는 경우 대비),
+    // 꽉 찬 상태에서 화면 바깥(베젤, 배경)을 누르면 멀어짐
+    st.addEventListener('click', (e) => {
+      if (this.target < .5) this.set(1);
+      // (창 닫기처럼 누른 요소가 클릭 도중 지워진 경우도 바탕화면 안을 누른 것으로 봄: 이벤트 경로로 확인)
+      else if (!e.composedPath().some((el) => el.id === 'desk')) this.set(0);
+    });
+  },
+  // 입력이 멈추면 어중간한 줌을 자석처럼 끝으로 붙임 (거의 다 다가갔는데 화면이 안 눌리는 상태 방지)
+  settleSoon() {
+    clearTimeout(this.settleT);
+    this.settleT = setTimeout(() => { if (this.target > 0.75) this.set(1); else if (this.target < 0.2) this.set(0); }, 180);
+  },
+  enter() { this.cur = this.target = 0; this.render(); if (!this.running) { this.running = true; this.frame(); } },
+  frame() {
+    if (!this.active()) { this.running = false; return; }
+    this.cur = this.lerp(this.cur, this.target, .09);
+    if (Math.abs(this.cur - this.target) < .0005) this.cur = this.target;
+    this.cx = this.lerp(this.cx, this.tx, .06); this.cy = this.lerp(this.cy, this.ty, .06);
+    const k = 1 - this.p; // 다가갈수록 기울기가 줄어 꽉 차면 0 (평면이라 클릭, 드래그가 정확함)
+    this.rig.style.setProperty('--ry', (this.cx * 2.4 * k).toFixed(3) + 'deg');
+    this.rig.style.setProperty('--rx', (-this.cy * 1.8 * k).toFixed(3) + 'deg');
+    this.glass.style.setProperty('--gx', (this.cx * -14).toFixed(2));
+    this.glass.style.setProperty('--gy', (this.cy * -10).toFixed(2));
+    this.render();
+    requestAnimationFrame(() => this.frame());
+  },
+  render() {
+    this.p = this.ease(Math.min(1, Math.max(0, this.cur)));
+    this.stage.style.setProperty('--p', this.p.toFixed(4));
+    this.stage.classList.toggle('zoomed', this.p > 0.9);
+    this.stage.classList.toggle('full', this.p >= 0.999);
+    document.body.style.setProperty('--pg-p', this.p.toFixed(4)); // 다가갈수록 위쪽 헤더가 사라짐
+    document.body.classList.toggle('pg-zoomed', this.p > 0.6);
+    // 배경은 어둡게 하지 않음: 사이트 배경색 그대로 두고, 모니터 바깥만 블러 (CSS .pg-bg)
   },
 };
 
@@ -1078,6 +1230,7 @@ function boot() {
   Work.fillTitlePanel();
   Badge.init();
   Desk.init();
+  PG.init();
   // 실험 창 열기/닫기 (닫으면 실행도 멈추게 비움)
   const modal = $('#expModal'), expFrame = $('#expFrame');
   window.openExp = openExp;
