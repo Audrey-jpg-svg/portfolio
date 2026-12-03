@@ -1713,3 +1713,4 @@ html[data-theme="motto"] #desk .desk-icon.on span, html[data-theme="butter"] #de
 .exp-spin { width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, currentColor 18%, transparent); border-top-color: currentColor; animation: expSpin .8s linear infinite; }
 .exp-loading-text { font-family: var(--pretendard); font-size: 12px; opacity: .7; }
 @keyframes expSpin { to { transform: rotate(360deg); } }
+.paw { transition: opacity .98s ease; }

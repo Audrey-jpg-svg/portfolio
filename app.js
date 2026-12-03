@@ -1616,7 +1616,7 @@ boot();
 const Paws = {
   STRIDE: 58,   // 한 번 뛰는 거리 (px)
   GAP: 150,     // 한 번 뛰고 다음 번 뛸 때까지 최소 간격 (ms): 마우스를 빨리 움직여도 좌라락 찍히지 않게
-  LIFE: 1800,   // 찍힌 뒤 사라지기 시작할 때까지 (ms)
+  LIFE: 2520,   // 찍힌 뒤 사라지기 시작할 때까지 (ms)
   MAX: 40,
   layer: null, last: null, dist: 0, n: 0,
   init() {
@@ -1682,7 +1682,7 @@ const Paws = {
     el.style.transform = `translate(${x + ox}px, ${y + oy}px) translate(-50%, -50%) rotate(${ang + Math.PI / 2}rad)`;
     el.style.color = this.colorAt(x);
     this.layer.appendChild(el);
-    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 700); }, this.LIFE);
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 980); }, this.LIFE); // 2.52초 뒤 흐려지기 시작, 0.98초에 걸쳐 사라짐 (총 3.5초)
     while (this.layer.children.length > this.MAX * 4) this.layer.firstChild.remove();
   },
   // 찍히는 쪽 바탕과 대비되게: 왼쪽 판이면 오른쪽 판 색, 오른쪽 판이면 왼쪽 판 색
