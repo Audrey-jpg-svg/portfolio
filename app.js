@@ -529,6 +529,15 @@ const DESC = {
   tinyworld: 'A graphic tool that reads the five elements and zodiac animal in your birth date to draw your own mandala.',
   sweeten: 'A series of desk objects that started from jelly and became things you can actually use.',
   wildwild: 'Thumbnails, posters, and event graphics made during my internship at a performance production company.',
+  towercat: 'A Wi-Fi router reimagined as a retro game console, turning a desk essential that spoils the view into something worth showing off.',
+  memes: 'A Windows-style archive of my college years, told through the memes I used and the ones that trended along the way.',
+};
+
+// Year, team size and role shown under the domains on the project page
+const META = {
+  jongno: { year: 2025, team: 2, role: 'Branding, concept development, visualizing the Ullim and Yeollim keywords' },
+  tinyworld: { year: 2026, role: 'Vibe coding, service planning and visualization' },
+  sweeten: { year: 2024, team: 6, role: 'Branding, building the phone stand prototype, staged product shots' },
 };
 
 /* ---------- 공통: 오른쪽 위 홈 버튼 (스크롤 = 한 바퀴) ---------- */
@@ -790,6 +799,9 @@ const Project = {
     $('#projectTitle').textContent = w.title;
     $('#projectDomains').textContent = w.domains.map((d) => DOMAINS[d].label).join(', ');
     // 설명 + 작업 이미지 (없으면 준비 중 문구)
+    const m = META[w.id] || {};
+    const who = m.team ? `Team of ${m.team}` : 'Solo';
+    $('#projectMeta').innerHTML = [m.year, who].filter(Boolean).join(', ') + (m.role ? `<br>Role: ${m.role}` : '');
     $('#projectDesc').textContent = DESC[w.id] || '';
     const n = WORK_IMAGES[w.id] || 0, body = $('#projectBody');
     body.innerHTML = Array.from({ length: n }, (_, k) => `<img src="images/work/${w.id}/${String(k + 1).padStart(2, '0')}.webp" alt="${w.title} ${k + 1}" loading="${k ? 'lazy' : 'eager'}" decoding="async">`).join('');
