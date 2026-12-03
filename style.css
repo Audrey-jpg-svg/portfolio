@@ -1704,3 +1704,12 @@ html[data-theme="motto"] #desk .desk-icon.on span, html[data-theme="butter"] #de
 #workLine .work-dot:hover .work-name, #workLine .work-dot.hot .work-name { translate: 0 calc(var(--size, 100px) * .04); }
 /* Work All chip: double ring when selected so it clearly reads as "on" */
 #workFilters .chip[data-key="all"].on::before { transform: none; outline: 1.5px solid currentColor; outline-offset: 2px; }
+
+/* Playground tool loading state (shown until the experiment has loaded) */
+#desk .exp-screen { position: relative; }
+.exp-loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  background: #fff; color: var(--win-ink, var(--ink)); opacity: 0; pointer-events: none; transition: opacity .3s ease; z-index: 2; }
+.exp-screen.loading .exp-loading { opacity: 1; pointer-events: auto; cursor: progress; }
+.exp-spin { width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, currentColor 18%, transparent); border-top-color: currentColor; animation: expSpin .8s linear infinite; }
+.exp-loading-text { font-family: var(--pretendard); font-size: 12px; opacity: .7; }
+@keyframes expSpin { to { transform: rotate(360deg); } }

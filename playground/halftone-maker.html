@@ -587,17 +587,19 @@
   patternDefaults(); makeFill(1000, 1000);
   // 포트폴리오 데모: 처음 열면 기말 프로젝트 하프톤(핑크 별)을 보여 줌
   const DEMO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="1092" height="814" viewBox="0 0 1092 814"><rect width="1092" height="814" fill="#000"/></svg>'; // 미리보기 회색 창(1092x814)을 꽉 채우는 면
-  const DEMO = {"shape": "star", "color": "#E66AA3", "mode": "linear", "dir": 90, "max": 24, "gap": 28, "min": 0, "angle": 45, "gamma": 35, "invert": false};
+  const DEMO = {"shape": "star", "color": "#E66AA3", "bgOn": true, "bg": "#C9D69A", "mode": "linear", "dir": 90, "max": 5, "gap": 5, "min": 3, "angle": 45, "gamma": 35, "invert": false}; // 실험실 기본 셋팅 (카메라와 같은 값)
   window.applyDemo = (o) => {
     for (const k of ['max', 'gap', 'min', 'angle', 'dir', 'gamma', 'fade']) if (o[k] != null) $(k).value = o[k];
     if (o.mode) $('mode').value = o.mode;
     $('invert').checked = !!o.invert;
     if (o.color) { $('color').value = o.color; $('colorHex').value = o.color.toUpperCase(); }
+    if (o.bgOn != null) $('bgOn').checked = !!o.bgOn;
+    if (o.bg) { $('bg').value = o.bg; $('bgHex').value = o.bg.toUpperCase(); }
     if (o.shape) { shape = o.shape; [...shapesEl.children].forEach((c, i) => c.classList.toggle('on', Object.keys(SHAPES)[i] === shape)); }
     syncLabels(); syncMode(); schedule();
   };
   window.applyDemo(DEMO);
-  loadSvgText(DEMO_SVG, 'star halftone');
+  Promise.resolve(loadSvgText(DEMO_SVG, 'star halftone')).then(() => window.applyDemo(DEMO)); // 불러올 때 기본값이 덮어쓰므로 다시 적용
   // 실험실에서 열면 처음 화면은 카메라 실시간 하프톤 (카메라를 허락하지 않으면 핑크 별 예시가 그대로 보임)
   (async () => {
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return;

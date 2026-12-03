@@ -1197,7 +1197,7 @@ const Desk = {
     const full = app.file ? `<button type="button" class="dwin-btn dwin-light green dwin-full" aria-label="Full screen" title="Full screen"></button>` : `<span class="dwin-light green off"></span>`;
     const body = app.kind === 'bunny' ? bunnyBody()
       : app.kind === 'readme' ? `<div class="dwin-readme">${$('.pg-hint .desk-intro').outerHTML}<p class="dwin-sign">Audrey</p></div>`
-      : `<div class="exp-screen"><iframe src="playground/${encodeURIComponent(app.file)}" title="${app.name}" allow="camera; microphone; fullscreen; clipboard-write"></iframe></div>`;
+      : `<div class="exp-screen loading"><iframe data-src="playground/${encodeURIComponent(app.file)}" title="${app.name}" allow="camera; microphone; fullscreen; clipboard-write"></iframe><div class="exp-loading" aria-label="Loading"><span class="exp-spin"></span><span class="exp-loading-text">Loading…</span></div></div>`;
     w.innerHTML = `<div class="dwin-bar"><div class="dwin-lights"><button type="button" class="dwin-btn dwin-light red dwin-x" aria-label="Close" title="Close"></button><span class="dwin-light yellow off"></span>${full}</div><span class="dwin-title">${app.name}</span><span class="dwin-lights-pad"></span></div>${body}`;
     this.el.appendChild(w);
     w.app = app; this.wins.set(app.name, w);
@@ -1217,6 +1217,11 @@ const Desk = {
     w.addEventListener('pointerdown', () => this.focus(w));
     // 실험 화면(iframe) 안을 누른 뒤에도 Esc가 먹히게
     const fr = w.querySelector('iframe');
+    // 실험이 무거워 여는 순간 살짝 멈칫하므로: 먼저 로딩 표시를 그린 뒤에 불러오고, 다 불러오면 표시를 걷음
+    if (fr && fr.dataset.src) {
+      fr.addEventListener('load', () => { if (fr.getAttribute('src')) setTimeout(() => fr.parentElement.classList.remove('loading'), 120); });
+      requestAnimationFrame(() => requestAnimationFrame(() => { fr.src = fr.dataset.src; }));
+    }
     if (fr) fr.addEventListener('load', () => { try { fr.contentWindow.addEventListener('keydown', (e) => { if (e.key === 'Escape') PG.esc(); }); } catch (_) {} });
     w.animate([{ transform: 'scale(.92)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.3,1.4,.5,1)' });
   },
