@@ -292,6 +292,7 @@ addEventListener('keydown', e => {
 });
 
 camBtn.addEventListener('click', () => camOn ? stopCam() : startCam());
+if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) startCam();   // 열면 카메라가 기본으로 켜져 있음
 
 function loop(now) {
   if (camOn && now - lastDet > 66) { lastDet = now; detect(now); } // 약 15회/초

@@ -42,10 +42,27 @@ function drawChip(key) {
   const chip = document.getElementById('shuffleBtn');
   if (!chip) return;
   const keys = Object.keys(THEMES), step = 100 / keys.length;
-  const ink = THEMES[document.documentElement.dataset.theme || DEFAULT_THEME].ink; // 나머지 조각은 지금 글자색으로 (흰색은 너무 튀어서)
-  const stops = keys.map((k, i) => `${k === key ? THEMES[k].paper : ink} ${i * step}% ${(i + 1) * step}%`);
+  const th = THEMES[document.documentElement.dataset.theme || DEFAULT_THEME];
+  // 나머지 조각은 지금 글자색. 다만 칩 뒤가 글자색과 비슷한 판(About 오른쪽 패널 등)이면 바탕색으로 바꿔 안 묻히게
+  const ink = chipColor(chip, th);
+  // 지금 모드 자리 조각은 비워서(빼서) 동그라미에서 한 조각이 잘린 모양, 나머지는 글자색
+  const stops = keys.map((k, i) => `${k === key ? 'transparent' : ink} ${i * step}% ${(i + 1) * step}%`);
   chip.style.setProperty("--chip", `conic-gradient(${stops.join(', ')})`);
 }
+// 칩 색: 기본은 글자색. About 페이지(넓은 화면)에서는 칩이 오른쪽 패널(stone) 위에 있으므로,
+// 글자색이 패널에 묻히는 모드(핑크, 보라, 그린)는 바탕(paper)색으로 칠함 (규칙이라 새로고침 없이 바로 적용)
+function chipColor(chip, th) {
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+  const contrast = (a, b) => { const x = lum(hex(a)), y = lum(hex(b)); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const onPanel = document.body.dataset.page === 'about' && innerWidth > 760;
+  if (onPanel && contrast(th.ink, th.stone) < 1.8) return th.paper;
+  return th.ink;
+}
+function refreshChip() { drawChip(document.documentElement.dataset.theme || DEFAULT_THEME); }
+addEventListener('hashchange', () => setTimeout(refreshChip, 0)); // route가 페이지를 바꾼 직후 다시 칠함
+addEventListener('load', () => setTimeout(refreshChip, 60));
+addEventListener('resize', () => { clearTimeout(refreshChip.t); refreshChip.t = setTimeout(refreshChip, 120); });
 // 색 조각이 시계 방향으로 한 칸씩 옮겨가며 새 모드 자리에 멈춤
 function moveChip(fromKey, toKey) {
   const keys = Object.keys(THEMES);
@@ -114,7 +131,7 @@ const DOMAINS = {
 
 // domains: [안쪽(주), 테두리, 가운데 점]
 const WORKS = [
-  { id: 'jongno',   title: 'Jongno-gu New BI merch design',domains: ['BX', 'Product', 'Graphic'],        tier: 'main' },
+  { id: 'jongno',   title: 'Jongno-gu BI Merch',          domains: ['BX', 'Product', 'Graphic'],        tier: 'main' },
   { id: 'tinyworld',title: 'Tiny World',                 domains: ['Interactive', 'UXUI', 'Graphic'],   tier: 'main' },
   { id: 'sweeten',  title: 'JELLY-O! sweeten your desk', domains: ['Product', 'BX'],                    tier: 'main' },
   { id: 'towercat', title: 'Tower Cat',                  domains: ['Product', 'Interactive'],           tier: 'main' },
@@ -126,7 +143,6 @@ const WORKS = [
 // Playground 실험: 누르면 사이트 안 창에서 바로 실행 (파일은 playground 폴더)
 const ARCHIVE = [
   { name: 'network map', file: 'network-map.html' },
-  { name: 'cheese cups', file: 'cheese-cups.html' },
   { name: 'window maker', file: 'window-maker.html' },
   { name: 'halftone maker', file: 'halftone-maker.html' },
   { name: 'retro desktop maker', file: 'retro-desktop-maker.html' },
@@ -185,10 +201,14 @@ function route() {
   const [name, param] = hash.split('/');
   const target = pages.includes(name) ? name : 'home';
   if (target === 'project' && currentPage !== 'project') cameFrom = currentPage;
+  // 홈 -> Work: 떠다니던 동그라미 자리를 기억해 두었다가 Work 한 줄로 날아가 정렬되게
+  const prevPage = currentPage;
+  const flyFrom = currentPage === 'home' && target === 'work' && !param && Home.running
+    ? Home.bubbles.map((b) => ({ id: b.w.id, r: b.el.getBoundingClientRect() })) : null;
   currentPage = target;
   pages.forEach((p) => ($('#page-' + p).hidden = p !== target));
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === target || (target === 'project' && a.dataset.nav === 'work')));
-  if (target === 'home') Home.start(); else Home.stop();
+  if (target === 'home') { Home.start(); if (currentPage !== prevPage && DropText) DropText.play(); } else Home.stop();
   if (target === 'work') { if (param) Work.filter = 'all'; Work.render(); } // 홈에서 끌어온 작업이 목록에 꼭 보이게
   if (target === 'project') Project.render(param);
   document.body.classList.toggle('on-home', target === 'home');
@@ -199,6 +219,8 @@ function route() {
     const row = document.getElementById('work-' + param);
     if (row) row.scrollIntoView({ block: 'start' });
   }
+  if (flyFrom) Work.flyIn(flyFrom);
+  else if (target === 'work' && !param) Work.popIn(); // 다른 페이지에서 올 때: 정렬된 자리에서 차례로 통통
   Badge.update();
   Badge.free = false;
   if (target === 'playground' && typeof Desk !== 'undefined' && Desk.el) requestAnimationFrame(() => Desk.layout()); // 바탕화면 아이콘 자리 잡기
@@ -242,6 +264,11 @@ const Home = {
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2 - innerHeight * 0.03;
     return { x0: cx - w / 2 - 24, x1: cx + w / 2 + 24, y0: cy - h / 2 - 20, y1: cy + h / 2 + 20 };
   },
+  // 동그라미가 올라갈 수 있는 맨 위 (stage 기준): 헤더 아래 + 여유
+  topLimit(sr) {
+    const nb = $('.nav').getBoundingClientRect().bottom;
+    return Math.max(0, nb - sr.top + 8);
+  },
   // 동그라미(중심 x, y, 반지름)가 글자 자리와 겹치는지
   hitsText(z, x, y, rad) {
     const nx = Math.max(z.x0, Math.min(x, z.x1)), ny = Math.max(z.y0, Math.min(y, z.y1));
@@ -253,7 +280,8 @@ const Home = {
     this.bubbles.forEach((b) => {
       for (let t = 0; t < 200; t++) { // 처음 자리가 글자와 겹치지 않게
         b.x = Math.random() * (width - b.size);
-        b.y = Math.random() * (height - b.size - 60);
+        const top = this.topLimit(sr);
+        b.y = top + Math.random() * (height - b.size - 60 - top);
         if (!this.hitsText(z, sr.left + b.x + b.size / 2, sr.top + b.y + b.size / 2, b.size / 2)) break;
       }
       const a = Math.random() * Math.PI * 2;
@@ -287,6 +315,7 @@ const Home = {
       r = { left: 0, top: navH, width: innerWidth, height: innerHeight - navH };
     }
     const k = Math.max(0.5, Math.min(1, Math.min(r.width, r.height) / 760));
+    const top = Math.max(r.top, ($('.nav').getBoundingClientRect().bottom || 56) + 8); // 헤더 아래부터
     const pts = [];
     const z = this.textZone(r);
     WORKS.forEach((w) => {
@@ -294,7 +323,7 @@ const Home = {
       let best = null, bestGap = -Infinity;
       for (let t = 0; t < 300; t++) {
         const p = { x: r.left + rad + 10 + Math.random() * (r.width - 2 * rad - 20),
-                    y: r.top + rad + 10 + Math.random() * (r.height - 2 * rad - 80), rad };
+                    y: top + rad + 10 + Math.random() * (r.top + r.height - top - 2 * rad - 80), rad };
         if (this.hitsText(z, p.x, p.y, rad)) continue; // 글자 자리는 피함
         const gap = Math.min(Infinity, ...pts.map((q) => Math.hypot(q.x - p.x, q.y - p.y) - q.rad - p.rad));
         if (gap > bestGap) { best = p; bestGap = gap; }
@@ -324,6 +353,9 @@ const Home = {
 
   bindDrag(b) {
     let sx, sy, moved, lastX, lastY;
+    // 마우스를 올리면 그 동그라미는 멈추고 살짝 부풀기 (tick에서 처리)
+    b.el.addEventListener('pointerenter', () => { b.hover = true; });
+    b.el.addEventListener('pointerleave', () => { b.hover = false; });
     b.el.addEventListener('pointerdown', (e) => {
       b.el.setPointerCapture(e.pointerId);
       b.drag = true; moved = false; sx = lastX = e.clientX; sy = lastY = e.clientY;
@@ -359,7 +391,14 @@ const Home = {
 
   tick() {
     if (!this.running) return;
-    const { width, height } = $('#stage').getBoundingClientRect();
+    const sr = $('#stage').getBoundingClientRect(), { width, height } = sr;
+    // 문구 글자가 실제로 차지하는 사각형 (여백 없이). 가끔만 다시 잼
+    if (!this.zoneAt || performance.now() - this.zoneAt > 300) {
+      const ws = [...document.querySelectorAll('#dropText .dt-word')].map((w) => w.getBoundingClientRect()).filter((r) => r.width);
+      this.zoneCache = ws.length ? { x0: Math.min(...ws.map((r) => r.left)), x1: Math.max(...ws.map((r) => r.right)), y0: Math.min(...ws.map((r) => r.top)), y1: Math.max(...ws.map((r) => r.bottom)) } : null;
+      this.zoneAt = performance.now();
+    }
+    const minY = this.topLimit(sr); // 헤더 아래까지만 올라감
     const t = performance.now() / 1000;
     // 화면이 작으면 동그라미도 작게
     const k = Math.max(0.5, Math.min(1, Math.min(width, height) / 760));
@@ -369,27 +408,45 @@ const Home = {
         b.hold = 0; const a = Math.random() * Math.PI * 2;
         b.vx = Math.cos(a) * CONFIG.driftSpeed; b.vy = Math.sin(a) * CONFIG.driftSpeed;
       }
-      if (!b.drag && !b.hold) {
+      if (b.hover && !b.drag) { b.vx = 0; b.vy = 0; }
+      if (!b.drag && !b.hold && !b.hover) {
         // 마우스 피하기
         const cx = b.x + b.size / 2, cy = b.y + b.size / 2;
         const d = Math.hypot(cx - this.mouse.x, cy - this.mouse.y);
         if (d < CONFIG.repel && d > 0) { b.vx += (cx - this.mouse.x) / d * 0.15; b.vy += (cy - this.mouse.y) / d * 0.15; }
         // 빠르면 천천히 줄이고, 너무 느리면 다시 떠다니게
         const sp = Math.hypot(b.vx, b.vy);
-        if (sp > CONFIG.driftSpeed) { b.vx *= 0.97; b.vy *= 0.97; }
+        if (sp > CONFIG.driftSpeed) { const f = sp > 1.2 ? 0.996 : 0.993; b.vx *= f; b.vy *= f; } // 관성: 묵직한 공이라 튕긴 힘이 천천히 줄어듦
+        if (sp > 14) { b.vx *= 14 / sp; b.vy *= 14 / sp; }
         else if (sp < CONFIG.driftSpeed * 0.5) { b.vx += (Math.random() - 0.5) * 0.05; b.vy += (Math.random() - 0.5) * 0.05; }
         b.x += b.vx; b.y += b.vy;
         // 벽에 닿으면 튕기기
         const maxY = height - b.size - 60;
         if (b.x < 0) { b.x = 0; b.vx = Math.abs(b.vx); }
         if (b.x > width - b.size) { b.x = width - b.size; b.vx = -Math.abs(b.vx); }
-        if (b.y < 0) { b.y = 0; b.vy = Math.abs(b.vy); }
+        if (b.y < minY) { b.y = minY; b.vy = Math.abs(b.vy); }
         if (b.y > maxY) { b.y = maxY; b.vy = -Math.abs(b.vy); }
+        // 가운데 문구에 실제로 닿으면 동그라미만 튕겨 나감 (문구는 그대로)
+        const z = this.zoneCache, rad = b.vr || b.size / 2;
+        if (z) {
+          const cx = sr.left + b.x + b.size / 2, cy = sr.top + b.y + b.size / 2 + (b.bob || 0);
+          const px = Math.max(z.x0, Math.min(cx, z.x1)), py = Math.max(z.y0, Math.min(cy, z.y1));
+          let dx = cx - px, dy = cy - py, d = Math.hypot(dx, dy);
+          if (d < rad) {
+            if (d < .01) { dx = 0; dy = cy < (z.y0 + z.y1) / 2 ? -1 : 1; d = 1; }
+            const nx = dx / d, ny = dy / d;
+            b.x += nx * (rad - d); b.y += ny * (rad - d);
+            const vn = b.vx * nx + b.vy * ny;
+            if (vn < 0) { const after = Math.max(-0.9 * vn, 2.8); b.vx += (after - vn) * nx; b.vy += (after - vn) * ny; } // 공끼리 부딪힐 때와 같은 세기로 튕김
+          }
+        }
       }
     });
-    this.separate();
+    this.separate(width, height, minY);
     this.bubbles.forEach((b, i) => {
-      const bob = b.drag ? 0 : Math.sin(t * 1.2 + i) * 4; // 둥둥
+      // 둥둥 (멈춘 동그라미는 그 높이에서 그대로 멈춤)
+      if (!b.hover && !b.drag) b.bobT = (b.bobT || 0) + 1 / 60;
+      const bob = b.drag ? 0 : Math.sin((b.bobT || 0) * 1.2 + i) * 4;
       // 가운데 기준으로 크기를 바꾸므로 그만큼 위치를 보정 (커질 때 중심이 움직이지 않게)
       // 커지는 중이면 g(0~1)를 곱함. 위치는 그대로, 크기만 가운데 기준으로 바뀜
       let g = 1, hidden = false;
@@ -405,30 +462,79 @@ const Home = {
         else b.grow = null;
       }
       b.el.style.opacity = hidden ? '0' : '';
-      const s = k * g, off = (b.base * (1 - k)) / 2; // 중심은 k로만 맞춤: 커지는 동안 중심이 그대로
-      b.el.style.transform = `translate(${b.x - off}px, ${b.y - off + bob}px) scale(${s})`;
+      // 호버: 살짝 통통 튀며 1.08배로 (스프링), 벗어나면 원래대로
+      b.hv = ((b.hv || 0) + ((b.hover && !b.drag ? 1.08 : 1) - (b.hs || 1)) * 0.12) * 0.72;
+      b.hs = (b.hs || 1) + b.hv;
+      // 그려지는 동그라미의 중심 = 계산상의 중심 (크기가 바뀌어도, 둥둥 떠도 부딪힘 판정과 딱 맞게)
+      const s = k * g * b.hs, half = (b.base * s) / 2;
+      b.bob = bob; b.vr = half;
+      // (동그라미는 가운데 기준으로 커지고 줄어듦: 화면상 중심 = translate + base/2)
+      b.el.style.transformOrigin = '50% 50%';
+      let sq = '';
+      if (b.sq) {
+        const t = performance.now() - b.sq.t0;
+        if (t > 600) b.sq = null;
+        else {
+          const q = b.sq.amp * Math.exp(-t / 120) * Math.cos(t / 55); // 눌렸다 → 살짝 늘었다 → 제자리
+          sq = ` rotate(${b.sq.a}rad) scale(${1 - q}, ${1 + q * .7}) rotate(${-b.sq.a}rad)`;
+        }
+      }
+      b.el.style.transform = `translate(${b.x + b.size / 2 - b.base / 2}px, ${b.y + b.size / 2 - b.base / 2 + bob}px)${sq} scale(${s})`;
     });
     requestAnimationFrame(() => this.tick());
   },
 
-  // 동그라미끼리 겹치면 살짝 밀어내기
-  separate() {
+  // 동그라미는 공: 절대 겹치지 않게 여러 번 풀어 주고, 맞닿는 순간 튕김
+  separate(width, height, minY) {
     const bs = this.bubbles;
-    for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
-      const a = bs[i], b = bs[j];
-      if (a.hold || b.hold) continue;
-      const dx = (b.x + b.size / 2) - (a.x + a.size / 2), dy = (b.y + b.size / 2) - (a.y + a.size / 2);
-      const d = Math.hypot(dx, dy) || 0.01, min = (a.size + b.size) / 2 + 6;
-      if (d >= min) continue;
-      const nx = dx / d, ny = dy / d, push = Math.min((min - d) / 2, 0.6); // 겹쳐도 천천히 밀어냄
-      if (!a.drag) { a.x -= nx * push; a.y -= ny * push; a.vx -= nx * 0.05; a.vy -= ny * 0.05; }
-      if (!b.drag) { b.x += nx * push; b.y += ny * push; b.vx += nx * 0.05; b.vy += ny * 0.05; }
+    const movable = (x) => !x.drag && !x.hover && !x.hold;
+    const cy = (x) => x.y + x.size / 2 + (x.bob || 0), cx = (x) => x.x + x.size / 2, r = (x) => x.vr || x.size / 2;
+    for (let pass = 0; pass < 6; pass++) {
+      let moved = false;
+      for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
+        const a = bs[i], b = bs[j];
+        const dx = cx(b) - cx(a), dy = cy(b) - cy(a);
+        const d = Math.hypot(dx, dy) || 0.01, min = r(a) + r(b);
+        if (d >= min) continue;
+        const fa = movable(a), fb = movable(b);
+        if (!fa && !fb) continue;
+        const nx = dx / d, ny = dy / d, over = min - d + .2;
+        const wa = fa && fb ? .5 : fa ? 1 : 0, wb = 1 - wa;
+        a.x -= nx * over * wa; a.y -= ny * over * wa;
+        b.x += nx * over * wb; b.y += ny * over * wb;
+        moved = true;
+        if (pass === 0) {
+          // 축구공처럼: 크기(무게)에 따라 운동량을 주고받음. 큰 공은 덜 밀리고 작은 공은 멀리 튕김
+          const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+          if (vn < 0) {
+            const e = 0.9, ma = fa ? r(a) * r(a) : Infinity, mb = fb ? r(b) * r(b) : Infinity;
+            const after = Math.max(-e * vn, 2.8); // 천천히 떠다니다 부딪혀도 눈에 보이게 통 튕겨 나감
+            const jj = (after - vn) / (1 / ma + 1 / mb);
+            if (fa) { a.vx -= nx * jj / ma; a.vy -= ny * jj / ma; }
+            if (fb) { b.vx += nx * jj / mb; b.vy += ny * jj / mb; }
+          }
+        }
+      }
+      // 밀려난 공이 벽 밖으로 나가지 않게
+      if (width) bs.forEach((x) => {
+        if (!movable(x)) return;
+        x.x = Math.max(0, Math.min(x.x, width - x.size));
+        x.y = Math.max(minY, Math.min(x.y, height - x.size - 60));
+      });
+      if (!moved) break;
     }
+  },
+  // 튕길 때 맞은 방향으로 살짝 납작해졌다가 말랑하게 돌아옴
+  squish(b, nx, ny, v) {
+    const now = performance.now();
+    if (b.sq && now - b.sq.t0 < 90) return;
+    b.sq = { a: Math.atan2(ny, nx), amp: Math.min(.16, .06 + v * .05), t0: now };
   },
 
   start() {
     if (!this.scattered) { this.scatter(); this.scattered = true; } // 홈이 처음 보일 때 배치
     if (this.burst) {
+      if (DropText) DropText.play(); // 피냐타가 터질 때도 글자가 같이 톡톡
       if (this.burstTargets) this.burstFromPieces(this.burstTargets); else this.burstFromCenter(this.burstOrigin);
       this.burst = false; this.burstOrigin = null; this.burstTargets = null;
     }
@@ -456,18 +562,20 @@ const Work = {
     WORKS.forEach((w) => {
       const a = document.createElement('a');
       a.className = 'work-dot'; a.href = '#project/' + w.id; a.dataset.work = w.id;
-      // 이름 줄바꿈: 'Jongno-gu', 'JELLY-O!' 뒤에서 한 번씩 (둘째 줄은 더 나뉘지 않게)
-      const NAME_HTML = { jongno: 'Jongno-gu<br><span class="nowrap">New BI merch design</span>', sweeten: 'JELLY-O!<br><span class="nowrap">sweeten your desk</span>' };
+      // 이름 줄바꿈: 종로는 한 줄로, 'JELLY-O!'는 뒤에서 한 번 (둘째 줄은 더 나뉘지 않게)
+      const NAME_HTML = { jongno: '<span class="nowrap">Jongno-gu BI Merch</span>', sweeten: 'JELLY-O!<br><span class="nowrap">sweeten your desk</span>' };
       a.innerHTML = `<span class="work-name">${NAME_HTML[w.id] || w.title}</span>`;
       a.prepend(makeCircle(w, 100));
       // 대표 이미지 = images/work/<id>/cover.webp (상세 이미지에서 골라 만든 것, 미리 불러 둠)
       const cover = WORK_IMAGES[w.id] || WORK_COVERS.has(w.id) ? `images/work/${w.id}/${COVER_FILE[w.id] || 'cover.webp'}` : '';
       if (cover) { const pre = new Image(); pre.src = cover; }
       const show = () => {
-        $('#workCaption').innerHTML = DESC[w.id] || '';
+        $('#workCaption').innerHTML = (DESC[w.id] || '').replace(/<br>/g, ' '); // 호버 설명은 한 줄로
         const pv = $('#workPreview');
         // 대표 이미지가 없어도 자리는 남겨서 설명 줄 높이가 같게
         if (cover) { pv.src = cover; pv.alt = w.title; pv.classList.remove('empty'); } else { pv.removeAttribute('src'); pv.alt = ''; pv.classList.add('empty'); }
+        // 이미 켜져 있던 상태(옆 동그라미로 바로 옮김)에서도 이미지와 설명이 같은 속도로 새로 떠오르게
+        if (+getComputedStyle($('#workHover')).opacity > 0.3) $('#workHover').animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 1000, easing: 'cubic-bezier(.22,1,.36,1)' });
         $('#workHover').classList.add('on'); line.classList.add('hovering'); a.classList.add('hot');
       };
       const hide = () => { $('#workCaption').innerHTML = ''; $('#workHover').classList.remove('on'); line.classList.remove('hovering'); a.classList.remove('hot'); };
@@ -504,6 +612,81 @@ const Work = {
     document.querySelectorAll('#workLine .work-dot').forEach((a) => { a.hidden = !this.shows(WORKS.find((w) => w.id === a.dataset.work)); });
     this.size();
   },
+  // 홈에서 넘어올 때: 홈 동그라미 자리에서 Work 줄의 제자리로 둥실둥실 날아와 정렬
+  flyIn(from) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const line = $('#workLine');
+    const dots = [...line.querySelectorAll('.work-dot')].filter((a) => !a.hidden);
+    const ghosts = [], flights = [];
+    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2); // easeInOutCubic
+    dots.forEach((a, i) => {
+      const src = from.find((f) => f.id === a.dataset.work);
+      const bub = a.querySelector('.bubble');
+      const to = bub.getBoundingClientRect();
+      if (!src || !src.r.width || !to.width) return;
+      const ghost = bub.cloneNode(true);
+      ghost.classList.add('work-ghost');
+      ghost.style.transform = '';
+      document.body.appendChild(ghost);
+      ghosts.push(ghost);
+      const n = bub.offsetWidth || 100;
+      const s0 = src.r.width / n, s1 = to.width / n;
+      const x0 = src.r.left, y0 = src.r.top, x1 = to.left, y1 = to.top;
+      // 곧게 가지 않고 살짝 휘어서 (방향은 작업마다 번갈아)
+      const dist = Math.hypot(x1 - x0, y1 - y0);
+      const lift = Math.min(90, dist * 0.18) * (i % 2 ? 1 : -1);
+      const nx = -(y1 - y0) / (dist || 1), ny = (x1 - x0) / (dist || 1);
+      // 쫀득하게: 55%까지 날아가 도착 -> 남은 시간 동안 살짝 지나쳤다 돌아오며 말랑하게 눌렸다 펴짐
+      const T = 0.55, ux = (x1 - x0) / (dist || 1), uy = (y1 - y0) / (dist || 1);
+      const frames = [];
+      for (let k = 0; k <= 60; k++) {
+        const t = k / 60;
+        let e = 1, arc = 0, over = 0, sq = 0;
+        if (t < T) { e = ease(t / T); arc = Math.sin(Math.PI * e) * lift; sq = -Math.sin(Math.PI * e) * 0.06; } // 가는 동안 살짝 늘어남
+        else {
+          const tau = (t - T) / (1 - T), damp = Math.exp(-4.5 * tau);
+          over = damp * Math.sin(tau * Math.PI * 3.2) * Math.min(22, dist * 0.06); // 지나쳤다 돌아오기
+          sq = damp * Math.cos(tau * Math.PI * 3.2) * 0.16; // 착지할 때 말랑하게 눌림
+        }
+        const sc = s0 + (s1 - s0) * e, sx = sc * (1 + sq), sy = sc * (1 - sq);
+        const cx = n * (sc - sx) / 2, cy = n * (sc - sy) / 2; // 눌려도 중심은 그대로
+        const x = x0 + (x1 - x0) * e + nx * arc + ux * over + cx;
+        const y = y0 + (y1 - y0) * e + ny * arc + uy * over + cy;
+        frames.push({ transform: `translate(${x}px, ${y}px) scale(${sx}, ${sy})` });
+      }
+      const anim = ghost.animate(frames, { duration: 1500, delay: i * 85, easing: 'linear', fill: 'both' });
+      flights.push(anim.finished);
+    });
+    if (!ghosts.length) return;
+    line.classList.add('flying');
+    // 다 내려앉은 뒤 같은 프레임에 진짜 동그라미로 바꿔치기 (깜빡임 없게)
+    const done = () => { requestAnimationFrame(() => { line.classList.remove('flying'); ghosts.forEach((g) => g.remove()); }); };
+    Promise.all(flights).then(done, done);
+    addEventListener('hashchange', () => { ghosts.forEach((g) => g.remove()); line.classList.remove('flying'); }, { once: true });
+  },
+  // 홈이 아닌 곳에서 넘어올 때: 홈에서 날아와 가지런히 놓인 '다음' 동작과 똑같이
+  // (제자리에 착 내려앉으며 살짝 지나쳤다 돌아오고, 말랑하게 눌렸다 펴짐. 순서, 간격, 이름 나타나는 것도 같게)
+  popIn() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const line = $('#workLine');
+    const dots = [...line.querySelectorAll('.work-dot')].filter((a) => !a.hidden);
+    if (!dots.length) return;
+    line.classList.add('popping');
+    const DUR = 675, STAGGER = 85;
+    dots.forEach((a, i) => {
+      const bub = a.querySelector('.bubble');
+      const base = parseFloat((bub.style.transform.match(/scale\(([\d.]+)/) || [])[1]) || 1;
+      const frames = [];
+      for (let k = 0; k <= 30; k++) {
+        const tau = k / 30, damp = Math.exp(-4.5 * tau);
+        const over = damp * Math.sin(tau * Math.PI * 3.2) * 18; // 위로 살짝 지나쳤다 돌아옴
+        const sq = damp * Math.cos(tau * Math.PI * 3.2) * 0.16; // 착지할 때 눌림
+        frames.push({ opacity: Math.min(1, tau * 8), transform: `translateY(${-over}px) scale(${base * (1 + sq)}, ${base * (1 - sq)})` });
+      }
+      bub.animate(frames, { duration: DUR, delay: i * STAGGER, easing: 'linear', fill: 'backwards' });
+    });
+    setTimeout(() => line.classList.remove('popping'), DUR + (dots.length - 1) * STAGGER);
+  },
   fillTitlePanel() {}, // 예전 첫 줄 패널 (지금은 가운데 한 줄이 대신함)
 };
 
@@ -527,17 +710,21 @@ const COVER_FILE = { tinyworld: 'cover.svg' };
 const DESC = {
   jongno: "A welcome kit of keyrings and pouches that links Jongno's four keywords to its landmarks.",
   tinyworld: 'A graphic tool that reads the five elements and zodiac animal in your birth date to draw your own mandala.',
-  sweeten: 'A series of desk objects that started from jelly and became things you can actually use.',
+  sweeten: 'A series of desk objects that started from jelly.',
   wildwild: 'Thumbnails, posters, and event graphics made during my internship at a performance production company.',
-  towercat: 'A Wi-Fi router reimagined as a retro game console, turning a desk essential that spoils the view into something worth showing off.',
+  towercat: 'A Wi-Fi router reimagined as a retro game console.<br>Turning a desk essential that spoils the view into something worth showing off.',
   memes: 'A Windows-style archive of my college years, told through the memes I used and the ones that trended along the way.',
 };
 
 // Year, team size and role shown under the domains on the project page
 const META = {
-  jongno: { year: 2025, team: 2, role: 'Branding, concept development, visualizing the Ullim and Yeollim keywords' },
+  jongno: { year: 2025, team: 2, role: 'Branding, Concept development, Keyword visuals' },
   tinyworld: { year: 2026, role: 'Vibe coding, service planning and visualization' },
-  sweeten: { year: 2024, team: 6, role: 'Branding, building the phone stand prototype, staged product shots' },
+  sweeten: { year: 2024, team: 6, role: 'Branding, Phone stand prototype, Product photography' },
+  towercat: { year: 2024 },
+  wildwild: { year: 2025 },
+  ihatesweets: { year: 2026 },
+  memes: { year: 2026 },
 };
 
 /* ---------- 공통: 오른쪽 위 홈 버튼 (스크롤 = 한 바퀴) ---------- */
@@ -568,9 +755,26 @@ const Badge = {
   roaming() { return document.body.dataset.page === 'playground'; },
   // 토끼의 제자리 (원래 우상단 기준 이동량). 홈에서는 'drop something interesting here' 문구 위에 앉음
   anchor() {
-    const t = document.body.dataset.page === 'home' && $('#dropText').getBoundingClientRect();
-    if (!t || !t.width) return { x: 0, y: 0 };
     const b = document.getElementById('homeBadge');
+    const page = document.body.dataset.page;
+    // 홈(문구 위), Playground(돌아다님) 말고는 헤더 이름 앞 자리에 로고처럼 앉음
+    const dock = page !== 'home' && !this.roaming();
+    if (!dock) this.dockArrived = false;
+    document.body.classList.toggle('bunny-docked', dock);
+    b.classList.toggle('docked', dock);
+    if (dock) {
+      const s = $('#logoSlot').getBoundingClientRect();
+      b.style.setProperty('--bunny', getComputedStyle($('.nav .logo')).color);
+      b.style.setProperty('--bunny2', getComputedStyle($('.nav .logo')).color);
+      const tr = b.style.transform; b.style.transform = '';
+      const r = b.getBoundingClientRect(); b.style.transform = tr;
+      // 세로: 헤더 글자(AUDREY, 메뉴)의 가운데에 맞추고, 토끼는 몸통이 아래쪽에 몰려 있어 낮아 보이므로 살짝 올림 (시각 보정)
+      const lr = $('.nav .logo').getBoundingClientRect();
+      const lift = r.height * 0.1 + 2; // +2px 더 위로
+      return { x: s.left + s.width / 2 - (r.left + r.width / 2), y: lr.top + lr.height / 2 - lift - (r.top + r.height / 2) };
+    }
+    const t = page === 'home' && $('#dropText').getBoundingClientRect();
+    if (!t || !t.width) return { x: 0, y: 0 };
     const tr = b.style.transform; b.style.transform = '';
     const r = b.getBoundingClientRect(); b.style.transform = tr;
     return { x: t.left + t.width / 2 - (r.left + r.width / 2), y: t.top - 6 - r.bottom, half: t.width / 2 - r.width / 2 }; // 문구에서 살짝 띄움
@@ -581,6 +785,7 @@ const Badge = {
     const b = document.getElementById('homeBadge');
     this.off = this.anchor();
     b.classList.remove('running', 'left');
+    if (b.classList.contains('docked') && this.dockArrived) { b.style.transition = 'none'; this.place(this.off.x, this.off.y); setTimeout(() => this.tone(), 30); return; }
     b.style.transition = animate ? 'transform .5s cubic-bezier(.3,1.3,.5,1)' : 'none';
     this.place(this.off.x, this.off.y);
     setTimeout(() => this.tone(), animate ? 520 : 30);
@@ -646,12 +851,15 @@ const Badge = {
       was = on;
       if (on && !this.held && !this.hover && now > this.rest) {
         if (!target) {
-          const vw = document.documentElement.clientWidth, vh = innerHeight;
-          // 좌우나 사선으로만 (수직에 가까운 방향은 다시 뽑음)
+          // 뽈뽈: 몇 걸음씩 (200~330px, 깡총 5~8번), 좌우나 사선으로만. 막히면 방향을 틀어 다시 뽑음
           for (let k = 0; k < 20; k++) {
-            target = this.clamp(-Math.random() * vw, Math.random() * vh);
+            const dist = 200 + Math.random() * 130; // 깡총 5~8번 (한 번 0.5초에 약 40px)
+            const side = Math.random() < (this.lastDir || 0) * -.3 + .5 ? 1 : -1; // 방금 간 쪽 반대로 조금 더 자주
+            const ang = (Math.random() - .5) * 1.4; // 수평 ±40도 안쪽
+            const want = { x: this.off.x + side * Math.cos(ang) * dist, y: this.off.y + Math.sin(ang) * dist };
+            target = this.clamp(want.x, want.y);
             const tx = Math.abs(target.x - this.off.x), ty = Math.abs(target.y - this.off.y);
-            if (tx > 80 && ty <= tx * 1.1) break;
+            if (tx > 160 && ty <= tx * 1.1) { this.lastDir = Math.sign(target.x - this.off.x); break; }
           }
           const tx = target.x - this.off.x, ty = target.y - this.off.y;
           if (Math.abs(ty) > Math.abs(tx) * 1.1) target = { x: target.x, y: this.off.y + Math.sign(ty) * Math.abs(tx) * 1.1 };
@@ -663,7 +871,7 @@ const Badge = {
         if (d <= v) {
           this.off = target; target = null;
           b.classList.remove('running');
-          this.rest = now + 900 + Math.random() * 2600; // 도착하면 잠깐 앉아 쉼
+          this.rest = now + 350 + Math.random() * 900; // 도착하면 잠깐만 앉아 쉼
         } else {
           this.off = { x: this.off.x + dx / d * v, y: this.off.y + dy / d * v };
         }
@@ -681,17 +889,34 @@ const Badge = {
     const home = document.body.dataset.page === 'home' && !this.held && !this.free;
     const big = home && $('#dropText').classList.contains('ready');
     b.classList.toggle('big', big);
-    if (!home) { this.tx = 0; return; }
+    if (!home) {
+      this.tx = 0;
+      // 헤더에 앉는 페이지: 매 프레임 이름 앞 자리를 다시 재서 부드럽게 따라감 (헤더 글자 크기가 바뀌는 중이어도 정확히 앉음)
+      if (!this.roaming() && !this.held && !this.free) {
+        const a = this.anchor();
+        if (b.classList.contains('docked')) {
+          // 헤더에 앉은 채로 다른 페이지로 갈 때(상세 → Work 등)는 그 자리 그대로. 메인, Playground에서 들어올 때만 날아와 앉음
+          if (this.dockArrived) this.dockSnap = true;
+          const k = this.dockSnap ? 1 : 0.22;
+          this.off = { x: this.off.x + (a.x - this.off.x) * k, y: this.off.y + (a.y - this.off.y) * k };
+          if (Math.abs(a.x - this.off.x) < .3 && Math.abs(a.y - this.off.y) < .3) { this.off = a; this.dockArrived = true; }
+          b.style.transition = 'none';
+          this.place(this.off.x, this.off.y);
+          this.dockSnap = false;
+        }
+      }
+      return;
+    }
     if (!this.a || now - (this.aAt || 0) > 400) { this.a = this.anchor(); this.aAt = now; } // 제자리는 가끔만 다시 잼
     const a = this.a, half = Math.max(0, a.half || 0);
     this.tx = this.tx || 0; this.tdir = this.tdir || 1;
     if (big) { b.classList.remove('running'); }
     else if (now > (this.trest || 0)) {
-      if (!this.tgo) { this.tgo = now + 900 + Math.random() * 1800; if (Math.random() < .5) this.tdir = -this.tdir; }
+      if (!this.tgo) { this.tgo = now + 1200 + Math.random() * 1800; if (Math.random() < .5) this.tdir = -this.tdir; }
       this.tx += this.tdir * dt * 0.07;
       if (Math.abs(this.tx) > half) { this.tx = Math.sign(this.tx) * half; this.tdir = -this.tdir; }
       b.classList.add('running'); b.classList.toggle('left', this.tdir < 0);
-      if (now > this.tgo) { this.tgo = 0; this.trest = now + 1200 + Math.random() * 2500; b.classList.remove('running'); }
+      if (now > this.tgo) { this.tgo = 0; this.trest = now + 300 + Math.random() * 700; b.classList.remove('running'); } // 쉬는 시간 짧게
     }
     this.off = { x: a.x + this.tx, y: a.y };
     b.style.transition = 'none';
@@ -735,6 +960,8 @@ const Badge = {
   tone() {
     const b = document.getElementById('homeBadge');
     if (!b) return;
+    // 헤더에 앉아 있으면 이름(로고)과 같은 색
+    if (b.classList.contains('docked')) { const c = getComputedStyle($('.nav .logo')).color; b.style.setProperty('--bunny', c); b.style.setProperty('--bunny2', c); return; }
     const base = b.querySelector('.bunny-jump:not(.bunny-top)');
     if (!base) return;
     // 패널 위 부분만 칠하는 두 번째 토끼 (처음 한 번만 복제)
@@ -796,13 +1023,22 @@ const Project = {
     back.href = fromHome ? '#home' : '#work';
     const i = Math.max(0, WORKS.findIndex((w) => w.id === id));
     const w = WORKS[i];
-    $('#projectTitle').textContent = w.title;
-    $('#projectDomains').textContent = w.domains.map((d) => DOMAINS[d].label).join(', ');
-    // 설명 + 작업 이미지 (없으면 준비 중 문구)
+    // 제목: 작은 동그라미 + 제목 + 작게 연도 (연도는 아래 Field 라벨과 같은 색)
     const m = META[w.id] || {};
-    const who = m.team ? `Team of ${m.team}` : 'Solo';
-    $('#projectMeta').innerHTML = [m.year, who].filter(Boolean).join(', ') + (m.role ? `<br>Role: ${m.role}` : '');
-    $('#projectDesc').textContent = DESC[w.id] || '';
+    const title = $('#projectTitle');
+    title.innerHTML = `<span class="pt-dot"></span><span class="pt-name"></span>${m.year ? `<span class="pt-year">${m.year}</span>` : ''}`;
+    title.querySelector('.pt-name').textContent = w.title;
+    const dot = makeCircle(w, 26); dot.style.position = 'static'; dot.style.cursor = 'default';
+    title.querySelector('.pt-dot').appendChild(dot);
+    // 사실 정보는 설명 아래 표로: Team / Field / Role
+    const info = [
+      m.team && ['Team', `${m.team} people`],
+      ['Field', w.domains.map((d) => DOMAINS[d].label).join(', ')],
+      m.role && ['Role', m.role],
+    ].filter(Boolean);
+    $('#projectInfo').innerHTML = info.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+    // 설명 + 작업 이미지 (없으면 준비 중 문구)
+    $('#projectDesc').innerHTML = (DESC[w.id] || '').split('<br>').map((t) => `<span class="desc-line">${t}</span>`).join(''); // 문장마다 따로 줄 균등하게
     const n = WORK_IMAGES[w.id] || 0, body = $('#projectBody');
     body.innerHTML = Array.from({ length: n }, (_, k) => `<img src="images/work/${w.id}/${String(k + 1).padStart(2, '0')}.webp" alt="${w.title} ${k + 1}" loading="${k ? 'lazy' : 'eager'}" decoding="async">`).join('');
     const live = WORK_LIVE[w.id];
@@ -839,14 +1075,19 @@ const Project = {
       setTimeout(unfoldCheck, 300);
     }
     $('#page-project .placeholder').hidden = n > 0 || !!live;
-    const holder = $('#projectDot');
-    holder.innerHTML = '';
-    const c = makeCircle(w, 72); c.style.position = 'static'; c.style.cursor = 'default';
-    holder.appendChild(c);
     // 아래 좌우 화살표: 이전 작업 / 다음 작업
     const prev = WORKS[(i - 1 + WORKS.length) % WORKS.length], next = WORKS[(i + 1) % WORKS.length];
-    $('#projectPrev').href = '#project/' + prev.id; $('#projectPrev').title = prev.title;
-    $('#projectNext').href = '#project/' + next.id; $('#projectNext').title = next.title;
+    // 이전, 다음 작업: 작은 동그라미 + 이름까지 보여서 어디로 가는지 알 수 있게
+    [['#projectPrev', prev], ['#projectNext', next]].forEach(([sel, x]) => {
+      const a = $(sel), slot = a.querySelector('.pager-work');
+      a.href = '#project/' + x.id; a.setAttribute('aria-label', (sel === '#projectPrev' ? 'Previous work: ' : 'Next work: ') + x.title);
+      slot.innerHTML = '<span class="pager-dot"></span><span class="pager-name"></span>';
+      slot.querySelector('.pager-name').textContent = x.title;
+      const d = makeCircle(x, 18); d.style.position = 'static'; d.style.cursor = 'inherit';
+      slot.querySelector('.pager-dot').appendChild(d);
+    });
+    if (Peek && Peek.ready) { Peek.fill(prev, next); Peek.enter(); }
+    else this.peekLater = [prev, next];
   },
 };
 
@@ -953,7 +1194,7 @@ const Desk = {
     const w = document.createElement('div');
     w.className = 'dwin' + (app.kind === 'bunny' || app.kind === 'readme' ? ' dwin-small' : '') + (app.kind === 'readme' ? ' dwin-readme-win' : '');
     w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', app.name);
-    const full = app.file ? `<button type="button" class="dwin-btn dwin-light green dwin-full" aria-label="Expand" title="Expand"></button>` : `<span class="dwin-light green off"></span>`;
+    const full = app.file ? `<button type="button" class="dwin-btn dwin-light green dwin-full" aria-label="Full screen" title="Full screen"></button>` : `<span class="dwin-light green off"></span>`;
     const body = app.kind === 'bunny' ? bunnyBody()
       : app.kind === 'readme' ? `<div class="dwin-readme">${$('.pg-hint .desk-intro').outerHTML}<p class="dwin-sign">Audrey</p></div>`
       : `<div class="exp-screen"><iframe src="playground/${encodeURIComponent(app.file)}" title="${app.name}" allow="camera; microphone; fullscreen; clipboard-write"></iframe></div>`;
@@ -971,9 +1212,37 @@ const Desk = {
     w.style.top = (this.top() + Math.max(12, (availH - w.offsetHeight) / 2) + n * 26 - 10) + 'px';
     this.fit(w); this.focus(w); this.dragWin(w); this.resizeWin(w);
     w.querySelector('.dwin-x').addEventListener('click', () => this.close(w));
-    if (app.file) w.querySelector('.dwin-full').addEventListener('click', () => { this.close(w); openExp(app); });
+    if (app.file) w.querySelector('.dwin-full').addEventListener('click', () => this.maximize(w));
+    w.querySelector('.dwin-bar').addEventListener('dblclick', (e) => { if (app.file && !e.target.closest('.dwin-btn')) this.maximize(w); });
     w.addEventListener('pointerdown', () => this.focus(w));
+    // 실험 화면(iframe) 안을 누른 뒤에도 Esc가 먹히게
+    const fr = w.querySelector('iframe');
+    if (fr) fr.addEventListener('load', () => { try { fr.contentWindow.addEventListener('keydown', (e) => { if (e.key === 'Escape') PG.esc(); }); } catch (_) {} });
     w.animate([{ transform: 'scale(.92)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+  },
+  // 초록 버튼: 맥 화면 안에서 창을 꽉 채우기 (제목줄, 독은 그대로). 한 번 더 누르면 원래 자리, 크기로
+  maximize(w) {
+    const was = w.classList.contains('dwin-max');
+    const from = w.getBoundingClientRect();
+    const stage = $('#pgStage');
+    if (was) {
+      const r = w.prev; w.classList.remove('dwin-max');
+      this.syncMax(); // 꽉 찬 창이 더 없으면 컴퓨터(모니터, 받침) 다시 보이게
+      w.s = r.s; w.style.left = r.l + 'px'; w.style.top = r.t + 'px'; w.style.width = r.w + 'px'; w.style.height = r.h + 'px';
+    } else {
+      w.prev = { l: parseFloat(w.style.left), t: parseFloat(w.style.top), w: w.offsetWidth, h: w.offsetHeight, s: w.s };
+      // 전체화면: 뒤의 컴퓨터는 빼고 맥 화면만 브라우저 창 가득 (독, 제목줄은 그대로)
+      PG.set(1); stage.classList.add('maxed');
+      const W = this.el.clientWidth, H = this.el.clientHeight - this.top() - this.dockH();
+      w.classList.add('dwin-max');
+      w.s = Math.min((W - 2) / 1440, (H - 40) / 900); // 실험 화면도 커진 창에 맞게 키움
+      w.style.left = '0px'; w.style.top = this.top() + 'px'; w.style.width = W + 'px'; w.style.height = H + 'px';
+    }
+    this.fit(w); this.focus(w);
+    // 맥처럼 커지고 줄어드는 움직임 (FLIP)
+    const to = w.getBoundingClientRect();
+    w.animate([{ transformOrigin: '0 0', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})` },
+      { transformOrigin: '0 0', transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.9,.25,1)' });
   },
   // 메뉴바 아래 = 아이콘, 창이 들어갈 수 있는 맨 위
   top() { return 0; }, // 메뉴바를 없애서 맨 위부터 쓸 수 있음
@@ -1029,20 +1298,21 @@ const Desk = {
     });
   },
   focus(w) { this.wins.forEach((x) => x.classList.toggle('front', x === w)); w.style.zIndex = ++this.z; },
-  close(w) { if (!w) return; this.wins.delete(w.app.name); w.remove(); },
+  close(w) { if (!w) return; this.wins.delete(w.app.name); w.remove(); this.syncMax(); },
+  syncMax() { const st = $('#pgStage'); if (st && !this.el.querySelector('.dwin-max')) st.classList.remove('maxed'); },
   dragWin(w) {
     const bar = w.querySelector('.dwin-bar'); let st = null;
     bar.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.dwin-btn')) return;
+      if (e.target.closest('.dwin-btn') || w.classList.contains('dwin-max')) return; // 꽉 찬 창은 고정
       st = { x: e.clientX, y: e.clientY, l: parseFloat(w.style.left), t: parseFloat(w.style.top) };
-      bar.setPointerCapture(e.pointerId); w.classList.add('moving');
+      bar.setPointerCapture(e.pointerId); w.classList.add('moving'); document.body.classList.add('win-dragging');
     });
     bar.addEventListener('pointermove', (e) => {
       if (!st) return;
       w.style.left = st.l + e.clientX - st.x + 'px'; w.style.top = st.t + e.clientY - st.y + 'px'; this.fit(w);
     });
-    const end = () => { st = null; w.classList.remove('moving'); };
-    bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+    const end = () => { st = null; w.classList.remove('moving'); document.body.classList.remove('win-dragging'); };
+    bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end); bar.addEventListener('lostpointercapture', end);
   },
 };
 
@@ -1072,6 +1342,7 @@ const PG = {
     window.addEventListener('gesturestart', (e) => { if (!this.active()) return; e.preventDefault(); gs = e.scale; });
     window.addEventListener('gesturechange', (e) => { if (!this.active()) return; e.preventDefault(); this.set(this.target + (e.scale - gs) * 0.9); gs = e.scale; this.settleSoon(); });
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') return this.esc(); // 버튼에 포커스가 있어도 Esc는 먹힘
       if (!this.active() || e.target.closest('input, textarea, button, [contenteditable]')) return;
       if (e.key === 'ArrowDown' || e.key === ' ' || e.key === '+' || e.key === '=') { e.preventDefault(); this.set(this.target + .15); }
       if (e.key === 'ArrowUp' || e.key === '-') { e.preventDefault(); this.set(this.target - .15); }
@@ -1092,6 +1363,12 @@ const PG = {
   settleSoon() {
     clearTimeout(this.settleT);
     this.settleT = setTimeout(() => { if (this.target > 0.75) this.set(1); else if (this.target < 0.2) this.set(0); }, 180);
+  },
+  // Esc: 맥처럼 꽉 찬 창이 있으면 먼저 원래 크기로, 없으면 화면에서 빠져나옴 (멀리서 보기)
+  esc() {
+    if (!this.active() || this.target < 0.5) return;
+    const max = [...document.querySelectorAll('#desk .dwin.dwin-max')].sort((a, b) => (+b.style.zIndex || 0) - (+a.style.zIndex || 0))[0];
+    if (max) Desk.maximize(max); else this.set(0);
   },
   enter() { this.cur = this.target = 0; this.render(); if (!this.running) { this.running = true; this.frame(); } },
   frame() {
@@ -1329,3 +1606,237 @@ function boot() {
   if (!tabStore.get(CONFIG.storageKey)) Intro.show();
 }
 boot();
+
+/* ---------- ABOUT: 마우스를 따라 토끼 발자국 (깡총깡총 보폭으로 찍히고, 먼저 찍힌 것부터 사라짐) ---------- */
+const Paws = {
+  STRIDE: 58,   // 한 번 뛰는 거리 (px)
+  GAP: 150,     // 한 번 뛰고 다음 번 뛸 때까지 최소 간격 (ms): 마우스를 빨리 움직여도 좌라락 찍히지 않게
+  LIFE: 1800,   // 찍힌 뒤 사라지기 시작할 때까지 (ms)
+  MAX: 40,
+  layer: null, last: null, dist: 0, n: 0,
+  init() {
+    this.layer = document.createElement('div');
+    this.layer.className = 'paw-layer';
+    document.body.appendChild(this.layer);
+    addEventListener('pointermove', (e) => this.move(e), { passive: true });
+    addEventListener('hashchange', () => this.clear());
+  },
+  move(e) {
+    if (currentPage !== 'about' || e.pointerType === 'touch') { this.last = null; return; }
+    const p = { x: e.clientX, y: e.clientY };
+    if (!this.last) { this.last = p; this.dist = this.STRIDE * 0.6; return; }
+    const dx = p.x - this.last.x, dy = p.y - this.last.y, d = Math.hypot(dx, dy);
+    if (d < 1) return;
+    this.dist += d;
+    // 빨리 움직이면 한 번에 여러 번 뛴 것처럼, 지나온 길 위에 보폭마다 하나씩
+    // 지나온 길 위에 보폭마다 발자국 자리를 쌓아 두고(빈틈 없게), 찍는 건 토끼 걸음 속도로 하나씩 차례로
+    // 빨리 움직일수록 보폭이 넓어짐 (빈틈없이 다 찍지는 않지만, 빠른 구간에도 드문드문 찍힘)
+    const now = performance.now(), v = d / Math.max(8, now - (this.moveAt || now - 16)); this.moveAt = now; // px/ms
+    this.speed = (this.speed || 0) * .7 + v * .3;
+    const stride = this.STRIDE * Math.min(2.6, Math.max(1, 1 + (this.speed - .5) * 1.1));
+    while (this.dist >= stride) {
+      this.dist -= stride;
+      const back = this.dist / d;
+      this.queue.push([p.x - dx * back, p.y - dy * back, Math.atan2(dy, dx)]);
+    }
+    if (this.queue.length > 24) this.queue.splice(0, this.queue.length - 24); // 너무 밀리면 오래된 자리는 건너뜀
+    this.pump();
+    this.last = p;
+  },
+  // 도안(images/bunny-footprint.svg)을 발 하나씩 나눠 코드 안에 직접 넣음: 파일로 열어도(file://) 막히지 않게
+  PAWS: {
+    fl: `<path d="M26.9,32.3c-5.43.36-12.31-13.66-4.83-17.73,4.39-2.39,8.18-.78,8.77,4.4.39,3.41.59,13.03-3.95,13.33Z"/><path d="M22.77,1.89c2.61-4.72,6.02.37,5.03,5.03-1.91,8.91-6.91-1.62-5.03-5.03Z"/><path d="M18.19,3.58c4.08.08,3.65,9.43.9,9.99-3.66-.66-5.34-10.08-.9-9.99Z"/><path d="M35.93,6.86c.17,4.04-5.71,10.15-6,1.85-.24-6.81,5.79-6.85,6-1.85Z"/>`,
+    fr: `<path d="M66.17,17.2c1.65-1.68,4.01-1.16,5.9-.1,10.85,6.07-3.78,21.62-9.12,16.07-2.5-2.6,1.03-13.75,3.22-15.97Z"/><path d="M77.75,18.73c-3.2-1.17.41-10.56,3.8-9.24,4.44,1.73-.14,9-3.8,9.24Z"/><path d="M72.56,5.91c2.94-3.9,7.02-1.16,4.15,4.07-4.69,8.53-7-.28-4.15-4.07Z"/><path d="M63.96,8.27c0-.15.05-2.02,1.33-3.28.56-.56,1.05-.68,1.17-.71.75-.18,1.47.13,1.74.31,1.79,1.22.43,8.09-1.44,8.31-1.18.14-2.84-2.35-2.8-4.64Z"/>`,
+    hl: `<path d="M10.36,87.75c.85-3.44,3.98-5.8,7.23-6.81,5.35-1.67,7.26,2.96,8.56,7.23s4.84,18.42,4.51,22.48c-.55,6.93-7.84,1.78-10.53-.74-5.11-4.77-11.56-14.89-9.77-22.16Z"/><path d="M9.41,64.1c1.18-1.07,2.62-1.27,4.04-.65,2.74,1.18,3.85,7.47,3.66,10.2-.39,5.46-4.06,3.6-6.23.32-1.59-2.4-4.12-7.46-1.47-9.86Z"/><path d="M20.88,65.35c1.53-1.63,4.31-1.38,5.75.19,2.21,2.41,1.74,7.46.37,10.21-4.24,8.54-9.06-7.27-6.13-10.4Z"/><path d="M.94,71.67c2.94-3.07,5.62-.81,7.07,2.31.7,1.51,1.99,7.34,1.04,8.71-1.93,2.79-6.53-1.85-7.65-3.64-1.19-1.89-2.22-5.55-.46-7.38Z"/>`,
+    hr: `<path d="M84.21,108.8c-1.44,5.71-4.48,12.9-9.67,16.23-5.69,3.64-5.73-7.09-5.86-10.24-.16-4.04-.55-17.36.81-20.45.21-.48.54-1.35,1.36-2.08,2.26-2.02,6.4-1.61,8.75-.33,6.26,3.39,4.94,15.52,4.6,16.88Z"/><path d="M81.1,78.02c-.19,2.14-1.8,7.96-4.07,8.58-2.88.78-3.61-4.7-3.75-6.57-.24-3.13.2-8.59,4.65-7.75,2.94.56,3.39,3.21,3.17,5.74Z"/><path d="M62.88,77.9c1.95-2.38,4.76-2.68,6.45.11,1.33,2.19,1.59,10.24-.82,11.71-.29.18-.9.35-1.24.28-3.49-.65-6.72-9.28-4.39-12.11Z"/><path d="M84.44,77.99c1.01-1,3.21-.94,4.36-.2,2.45,1.6,2.45,4.9,1.61,7.4-.68,2.05-4.13,8.14-6.56,5.16-1.83-2.26-1.53-10.26.58-12.36Z"/>`,
+  },
+  queue: [],
+  // 쌓인 발자국 자리를 하나씩 찍음: 밀려 있을수록 조금 빨리 (그래도 한꺼번에 좌라락은 아님)
+  pump() {
+    if (this.pumping || !this.queue.length) return;
+    this.pumping = true;
+    const next = () => {
+      if (!this.queue.length || currentPage !== 'about') { this.pumping = false; this.queue.length = 0; return; }
+      this.stamp(...this.queue.shift());
+      setTimeout(next, Math.max(70, this.GAP - this.queue.length * 12));
+    };
+    next();
+  },
+  stamp(x, y, ang) {
+    // 한 번 뛸 때 네 발: 앞발 둘이 먼저 톡톡, 이어서 뒷발 둘 (같은 자리, 같은 방향)
+    const side = (this.n++ % 2 ? 1 : -1) * 5; // 뛸 때마다 좌우로 살짝 번갈아
+    [['fl', 0], ['fr', 45], ['hl', 105], ['hr', 150]].forEach(([k, d]) => setTimeout(() => this.put(k, x, y, ang, side), d));
+  },
+  put(k, x, y, ang, side) {
+    if (currentPage !== 'about') return;
+    const el = document.createElement('i');
+    el.className = 'paw';
+    el.innerHTML = `<svg viewBox="0 0 90.92 125.78" aria-hidden="true">${this.PAWS[k]}</svg>`;
+    // 도안은 위쪽이 앞(앞발). 가는 방향으로 돌림
+    const ox = Math.cos(ang + Math.PI / 2) * side, oy = Math.sin(ang + Math.PI / 2) * side;
+    el.style.transform = `translate(${x + ox}px, ${y + oy}px) translate(-50%, -50%) rotate(${ang + Math.PI / 2}rad)`;
+    el.style.color = this.colorAt(x);
+    this.layer.appendChild(el);
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 700); }, this.LIFE);
+    while (this.layer.children.length > this.MAX * 4) this.layer.firstChild.remove();
+  },
+  // 찍히는 쪽 바탕과 대비되게: 왼쪽 판이면 오른쪽 판 색, 오른쪽 판이면 왼쪽 판 색
+  colorAt(x) {
+    const L = $('#page-about .split-left'), R = L && L.nextElementSibling;
+    if (!L || !R) return '';
+    const bg = (el) => { let c = getComputedStyle(el).backgroundColor; return c && c !== 'rgba(0, 0, 0, 0)' ? c : getComputedStyle(document.body).backgroundColor; };
+    const left = x < L.getBoundingClientRect().right;
+    const here = bg(left ? L : R), other = bg(left ? R : L);
+    // 반대쪽 판 색이 이 바탕에서 잘 안 보이면(예: 민트 바탕에 크림) 글자색(민트 모드는 브라운)으로
+    const lum = (c) => { const v = (c.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map((n) => { n /= 255; return n <= .03928 ? n / 12.92 : Math.pow((n + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+    const a = lum(here), b = lum(other), ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+    return ratio < 2 ? THEMES[document.documentElement.dataset.theme || DEFAULT_THEME].ink : other;
+  },
+  clear() { if (this.layer) this.layer.innerHTML = ''; this.last = null; this.dist = 0; this.queue.length = 0; },
+};
+Paws.init();
+
+/* ---------- HOME: 'drop something interesting here' 글자가 동그라미처럼 쫀득하게 톡톡 등장 ---------- */
+var DropText = { // var: 첫 화면(홈)에서 route가 먼저 불려도 에러 없이 넘어가게
+  split() {
+    const p = $('#dropText');
+    if (!p || p.dataset.split) return p;
+    const text = p.textContent.trim();
+    p.setAttribute('aria-label', text);
+    // 단어는 한 덩어리(줄바꿈 안 되게), 글자는 하나씩 움직이게
+    p.innerHTML = text.split(' ').map((w) => `<span class="dt-word" aria-hidden="true">${[...w].map((c) => `<span class="dt-ch">${c}</span>`).join('')}</span>`).join(' ');
+    p.dataset.split = '1';
+    return p;
+  },
+  play() {
+    const p = this.split();
+    if (!p || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    p.querySelectorAll('.dt-ch').forEach((c, i) => c.animate([
+      { opacity: 0, transform: 'translateY(.7em) scale(.6, .75)' },
+      { opacity: 1, transform: 'translateY(-.18em) scale(.95, 1.1)', offset: .45 },
+      { transform: 'translateY(.06em) scale(1.06, .94)', offset: .7 },
+      { transform: 'translateY(-.02em) scale(.99, 1.01)', offset: .86 },
+      { opacity: 1, transform: 'none' },
+    ], { duration: 900, delay: 120 + i * 28, easing: 'cubic-bezier(.25,.8,.35,1)', fill: 'backwards' }));
+  },
+};
+DropText.split();
+
+// 처음 열 때도 토끼가 헤더 자리에 앉게 (폰트가 늦게 와서 이름 폭이 바뀐 뒤 한 번 더)
+addEventListener('load', () => setTimeout(() => { if (!Badge.free) Badge.settle(false); }, 60));
+if (document.fonts) document.fonts.ready.then(() => { if (!Badge.free) Badge.settle(false); });
+
+// 헤더 이름 AUDREY 글자의 왼쪽 끝 위치를 CSS 변수로: About의 Contact, Playground 소개글을 여기에 맞춰 정렬
+function syncHeaderLeft() {
+  const l = document.querySelector('.nav .logo');
+  if (!l) return;
+  // AUDREY 글자가 실제로 시작하는 위치 (앞의 토끼 자리는 빼고)
+  const tn = [...l.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+  let x = l.getBoundingClientRect().left;
+  if (tn) { const r = document.createRange(); r.selectNodeContents(tn); x = r.getBoundingClientRect().left; }
+  if (x > 0) document.documentElement.style.setProperty('--header-left', x + 'px');
+}
+addEventListener('resize', syncHeaderLeft);
+addEventListener('hashchange', () => setTimeout(syncHeaderLeft, 30));
+addEventListener('load', syncHeaderLeft);
+syncHeaderLeft();
+
+/* ---------- 상세: 양옆에 이전/다음 작업이 반투명하게 살짝 보이고, 좌우로 슥슥 넘기기 ---------- */
+var Peek = { // var: 상세페이지로 바로 열어도(처음 route가 먼저 불려도) 에러 없이
+  ready: false,
+  dir: 0, // 넘길 방향 (1 = 다음, -1 = 이전): 새 페이지가 그쪽에서 밀려 들어옴
+  init() {
+    // 평소엔 가장자리에 세로 이름표, 마우스가 그쪽 가장자리에 오면 미리보기 카드가 나옴
+    document.body.classList.add('peek-c');
+    const page = $('#page-project');
+    ['prev', 'next'].forEach((k) => {
+      const a = document.createElement('a');
+      a.className = 'peek peek-' + k;
+      a.innerHTML = `<span class="peek-label"><span class="peek-dot"></span><span class="peek-lname"></span><span class="peek-arrow">${k === 'next' ? '→' : '←'}</span></span>`
+        + '<span class="peek-card"><span class="peek-title"></span><span class="peek-img"></span><span class="peek-name"></span></span>';
+      a.addEventListener('click', () => { this.dir = k === 'next' ? 1 : -1; });
+      page.appendChild(a);
+    });
+    $('#projectPrev').addEventListener('click', () => { this.dir = -1; });
+    $('#projectNext').addEventListener('click', () => { this.dir = 1; });
+    // 트랙패드/마우스 가로 스크롤로 넘기기 (한 번 넘기면 잠깐 쉼)
+    let acc = 0, lock = 0;
+    addEventListener('wheel', (e) => {
+      if (currentPage !== 'project' || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      e.preventDefault(); // 브라우저의 '두 손가락 밀어 뒤로 가기' 대신 작업 넘기기로
+      const now = performance.now();
+      if (now < lock) return;
+      acc += e.deltaX;
+      clearTimeout(this.accT); this.accT = setTimeout(() => (acc = 0), 180);
+      if (Math.abs(acc) > 90) { lock = now + 700; this.go(acc > 0 ? 1 : -1); acc = 0; }
+    }, { passive: false });
+    // 터치: 옆으로 쓸어 넘기기
+    let tx = null, ty = null;
+    addEventListener('touchstart', (e) => { if (currentPage === 'project') { tx = e.touches[0].clientX; ty = e.touches[0].clientY; } }, { passive: true });
+    addEventListener('touchend', (e) => {
+      if (tx == null) return;
+      const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; tx = null;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) this.go(dx < 0 ? 1 : -1);
+    }, { passive: true });
+    // 키보드 ← →
+    addEventListener('keydown', (e) => {
+      if (currentPage !== 'project' || (e.target.closest && e.target.closest('input, textarea, [contenteditable]'))) return;
+      if (e.key === 'ArrowRight') this.go(1); else if (e.key === 'ArrowLeft') this.go(-1);
+    });
+  },
+  go(d) {
+    if (this.leaving) return;
+    this.dir = d;
+    const href = (d > 0 ? $('#projectNext') : $('#projectPrev')).getAttribute('href');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { location.hash = href; return; }
+    // 떠날 때: 반대쪽으로 쏙 빨려 나가듯 (짧게)
+    this.leaving = true;
+    const els = ['.project-head', '#projectBody', '.project-pager'].map((sel) => $('#page-project ' + sel)).filter(Boolean);
+    els.forEach((el) => el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-d * 60}px) skewX(${d * 3}deg)` }],
+      { duration: 170, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }));
+    setTimeout(() => { this.leaving = false; location.hash = href; }, 160); // 사라진 상태는 새 작업이 들어올 때(enter) 풀림
+  },
+  fill(prev, next) {
+    [['prev', prev], ['next', next]].forEach(([k, w]) => {
+      const a = $('.peek-' + k); if (!a) return;
+      a.href = '#project/' + w.id; a.setAttribute('aria-label', (k === 'next' ? 'Next work: ' : 'Previous work: ') + w.title);
+      const img = a.querySelector('.peek-img'); img.innerHTML = '';
+      const cover = WORK_IMAGES[w.id] || WORK_COVERS.has(w.id) ? `images/work/${w.id}/${COVER_FILE[w.id] || 'cover.webp'}` : '';
+      if (cover) img.innerHTML = `<img src="${cover}" alt="" loading="lazy">`;
+      else { const c = makeCircle(w, 120); c.style.position = 'static'; img.appendChild(c); }
+      a.querySelector('.peek-name').textContent = w.title;
+      a.querySelector('.peek-lname').textContent = w.title;
+      a.querySelector('.peek-title').textContent = w.title;
+      const dot = a.querySelector('.peek-dot'); dot.innerHTML = ''; const c = makeCircle(w, 56); c.style.position = 'static'; dot.appendChild(c); // 가장자리에 반쯤 걸치는 작업 동그라미
+    });
+  },
+  // 새 작업이 넘긴 방향에서 밀려 들어옴 (화살표, 슥슥 넘기기, 양옆 미리보기 눌렀을 때)
+  enter() {
+    const d = this.dir; this.dir = 0;
+    ['.project-head', '#projectBody', '.project-pager'].forEach((sel) => { const el = $('#page-project ' + sel); if (el) el.getAnimations().forEach((a) => a.cancel()); });
+    if (!d || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    ['.project-head', '#projectBody', '.project-pager'].forEach((sel, i) => {
+      const el = $('#page-project ' + sel); if (!el) return;
+      // 쫀득: 밀려 들어와 살짝 지나쳤다가 되돌아오며 말랑하게 자리 잡음
+      el.animate([
+        { opacity: 0, transform: `translateX(${d * 110}px) skewX(${-d * 4}deg)` },
+        { opacity: 1, transform: `translateX(${-d * 14}px) skewX(${d * 1.5}deg)`, offset: .5 },
+        { transform: `translateX(${d * 5}px) skewX(${-d * .6}deg)`, offset: .74 },
+        { transform: `translateX(${-d * 1.5}px)`, offset: .9 },
+        { opacity: 1, transform: 'none' },
+      ], { duration: 820, delay: i * 70, easing: 'cubic-bezier(.25,.8,.35,1)', fill: 'backwards' });
+    });
+    document.querySelectorAll('.peek').forEach((p) => p.animate([{ opacity: 0 }, { opacity: '' }], { duration: 500, easing: 'ease' }));
+  },
+};
+Peek.init(); Peek.ready = true;
+if (Project.peekLater) Peek.fill(...Project.peekLater);
+
+// 메인에서도 헤더 이름 앞에 토끼가 보이게: 토끼 배지(문구 위에서 뛰는 토끼)는 그대로 두고, 같은 그림의 멈춘 토끼를 헤더 자리에 둠
+(function () {
+  const src = document.querySelector('#homeBadge .bunny-jump:not(.bunny-top)'), slot = document.getElementById('logoSlot');
+  if (!src || !slot) return;
+  const c = src.cloneNode(true);
+  c.classList.remove('bunny-jump'); c.classList.add('logo-bunny');
+  slot.appendChild(c);
+})();

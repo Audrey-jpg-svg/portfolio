@@ -26,6 +26,9 @@
     border-radius: 6px; padding: 6px 8px; font: inherit; }
   .color-row { display: flex; gap: 8px; align-items: center; }
   input[type=color] { width: 36px; height: 30px; border: 1px solid var(--line); border-radius: 6px; background: none; padding: 0; cursor: pointer; }
+  .zone { border: 1px solid transparent; border-radius: 10px; padding: 10px; margin-left: -10px; margin-right: -10px; }
+  .zone.on { border-color: var(--accent, #F0B899); }
+  .zone-sub { font-size: 12px; opacity: .65; }
   .swatches { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
   .sw { width: 20px; height: 20px; border-radius: 50%; border: 1px solid #0006; cursor: pointer; }
   .check { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; cursor: pointer; }
@@ -43,7 +46,7 @@
     border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; gap: 12px; }
   .stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; min-height: 0; }
   #preview { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; border-radius: 10px; }
-  #preview svg { max-width: 100%; max-height: 100%; width: auto; height: auto; }
+  #preview svg { width: 100%; height: 100%; }   /* 작은 캔버스도 화면에 꽉 차게 확대 */
   .checker { background-color: #5e5e5e; }
   .drop { position: absolute; inset: 0; background: #F0B89933; border: 3px dashed var(--accent); display: none;
     align-items: center; justify-content: center; font-size: 20px; font-weight: 600; pointer-events: none; }
@@ -59,35 +62,25 @@
     <h1>하프톤 메이커</h1>
     <div class="sub">SVG, AI, PDF, PNG 파일을 오른쪽에 끌어다 놓으세요.</div>
 
-    <div class="sec">
-      <button class="ghost" id="pickBtn" style="margin-top:0">파일 열기</button>
-      <input type="file" id="file" accept=".svg,.ai,.pdf,.png,.jpg,.jpeg,.webp" class="hidden">
-      <label class="check" style="margin-top:10px"><input type="checkbox" id="ignoreWhite" checked> 흰 배경은 모양에서 제외</label>
+    <div class="sec zone" id="zonePattern">
+      <div class="sec-title">기본 패턴</div>
+      <div class="zone-sub">파일 없이 캔버스를 꽉 채운 패턴을 만들어요.</div>
+      <button class="ghost" id="patBtn" style="margin-top:6px">기본 패턴으로 만들기</button>
     </div>
 
-    <div class="sec">
-      <div class="sec-title">도형 직접 만들기</div>
-      <div class="row"><select id="mkShape">
-        <option value="square">네모</option><option value="rounded">둥근 네모</option>
-        <option value="circle">원 / 타원</option><option value="heart">하트</option>
-        <option value="star">별</option><option value="triangle">삼각형</option>
-        <option value="diamond">마름모</option><option value="hexagon">육각형</option>
-        <option value="cross">십자</option>
-      </select></div>
-      <div class="row" style="display:flex;gap:8px;align-items:center">
-        <input type="number" id="mkW" min="10" step="10" value="1000" style="width:100%;background:#1f1f1f;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px">
-        <span>×</span>
-        <input type="number" id="mkH" min="10" step="10" value="1000" style="width:100%;background:#1f1f1f;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px">
-      </div>
-      <div class="row" id="mkRRow"><label>모서리 둥글기 <span class="v" id="mkRV"></span></label><input type="range" id="mkR" min="0" max="50" value="20"></div>
-      <button class="ghost" id="mkGo" style="margin-top:6px">이 도형으로 만들기</button>
+    <div class="sec zone" id="zonePhoto">
+      <div class="sec-title">사진으로 만들기</div>
+      <button class="ghost" id="pickBtn" style="margin-top:0">파일 열기</button>
+      <button class="ghost" id="camBtn" style="margin-top:6px">카메라로 실시간 만들기</button>
+      <input type="file" id="file" accept=".svg,.ai,.pdf,.png,.jpg,.jpeg,.webp" class="hidden">
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="ignoreWhite" checked> 흰 배경은 모양에서 제외</label>
     </div>
 
     <div class="sec">
       <div class="sec-title">색상</div>
       <div class="row">
         <label>점 색</label>
-        <div class="color-row"><input type="color" id="color" value="#F0B899"><input type="text" id="colorHex" value="#F0B899"></div>
+        <div class="color-row"><input type="color" id="color" value="#F592B9"><input type="text" id="colorHex" value="#F592B9"></div>
         <div class="swatches" id="swatches"></div>
       </div>
       <div class="row">
@@ -106,7 +99,7 @@
       <div class="row"><label>점 크기 (최대) <span class="v" id="maxV"></span></label><input type="range" id="max" min="3" max="150" value="25"></div>
       <div class="row"><label>간격 <span class="v" id="gapV"></span></label><input type="range" id="gap" min="4" max="150" value="18"></div>
       <div class="row"><label>최소 크기 <span class="v" id="minV"></span></label><input type="range" id="min" min="0" max="100" value="0"></div>
-      <div class="row"><label>각도 <span class="v" id="angleV"></span></label><input type="range" id="angle" min="0" max="90" value="45"></div>
+      <div class="row"><label>각도 <span class="v" id="angleV"></span></label><input type="range" id="angle" min="0" max="90" value="0"></div>
       <label class="check"><input type="checkbox" id="noCut" checked> 경계에서 점이 잘리지 않게</label>
     </div>
 
@@ -118,7 +111,6 @@
           <option value="radial">중심에서 원형으로</option>
           <option value="linear">한 방향으로 (선형)</option>
           <option value="luma">원본 명암 따라</option>
-          <option value="flat">모두 같은 크기</option>
         </select>
       </div>
       <div class="row" data-for="edge"><label>페이드 범위 <span class="v" id="fadeV"></span></label><input type="range" id="fade" min="5" max="100" value="100"></div>
@@ -175,8 +167,8 @@
     xmark:   { label: 'X자',    icon: '<path d="M8 2h4v6h6v4h-6v6H8v-6H2V8h6z" transform="rotate(45 10 10)"/>' },
     line:    { label: '선',     icon: '<rect x="1" y="7" width="18" height="6"/>' },
   };
-  const SWATCHES = ['#F0B899', '#E8775A', '#F2C14E', '#7FB685', '#4A7BD0', '#2B2B2B', '#FFFFFF'];
-  const DEFAULTS = { max: 25, gap: 18, min: 0, angle: 45, fade: 100, cx: 50, cy: 50, dir: 90, gamma: 60 };
+  const SWATCHES = ['#F592B9', '#F0B899', '#E8775A', '#F2C14E', '#7FB685', '#4A7BD0', '#2B2B2B', '#FFFFFF'];
+  const DEFAULTS = { max: 25, gap: 18, min: 0, angle: 0, fade: 100, cx: 50, cy: 50, dir: 90, gamma: 60 };
 
   // ---------- UI setup ----------
   const shapesEl = $('shapes');
@@ -219,6 +211,52 @@
     syncLabels(); syncMode(); schedule();
   };
   $('pickBtn').onclick = () => $('file').click();
+
+  // ---------- 카메라: 실시간 하프톤 ----------
+  const CAM_NAME = '카메라 (실시간)';
+  let live = null;   // { stream, video, t }
+  function camStop(keep) {
+    if (!live) return;
+    live.stream.getTracks().forEach(t => t.stop());
+    live.video.remove(); live = null;
+    $('camBtn').textContent = '카메라로 실시간 만들기';
+    if (keep && src) { src.name = '촬영한 사진'; $('fname').textContent = src.name; analyze(); schedule(); }
+  }
+  function camLoop() {
+    if (!live) return;
+    const v = live.video, now = performance.now();
+    if (now - live.t > 90 && v.readyState >= 2 && src && src.name === CAM_NAME) {
+      live.t = now;
+      const g = src.canvas.getContext('2d'), cw = src.canvas.width;
+      g.clearRect(0, 0, cw, src.canvas.height);
+      g.save(); g.translate(cw, 0); g.scale(-1, 1);   // 거울 모드
+      g.drawImage(v, M, M, src.w * src.k, src.h * src.k);
+      g.restore();
+      analyze($('mode').value !== 'edge' && !$('noCut').checked);   // 거리 계산이 필요 없으면 생략해서 빠르게
+      render();
+    }
+    requestAnimationFrame(camLoop);
+  }
+  $('camBtn').onclick = async () => {
+    if (live) { camStop(true); return; }   // 한 번 더 누르면 지금 화면으로 고정
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+      const video = document.createElement('video');
+      video.muted = true; video.playsInline = true; video.srcObject = stream;
+      video.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';
+      document.body.appendChild(video);
+      await video.play();
+      await new Promise(r => { if (video.videoWidth) r(); else video.onloadedmetadata = r; });
+      const w = video.videoWidth, h = video.videoHeight, { cv, k } = makeWork(w, h);
+      live = { stream, video, t: 0 };
+      setSource({ w, h, k, name: CAM_NAME, canvas: cv });
+      $('max').value = 5; $('min').value = 3; $('gap').value = 5; $('bgOn').checked = true;   // 실시간은 형태가 잘 보이게 촘촘하고 작게
+      syncLabels(); schedule();
+      $('camBtn').textContent = '고정하기 (촬영)';
+      camLoop();
+    } catch (e) { setStatus('카메라를 열 수 없어요: ' + (e.message || e.name), true); }
+  };
+
   $('file').onchange = e => e.target.files[0] && loadFile(e.target.files[0]);
 
   // drag & drop
@@ -322,24 +360,53 @@
   const curUnit = () => $('outUnit').value;
   const toU = v => +(v / UNIT[curUnit()]).toFixed(curUnit() === 'px' ? 0 : 2);
   function showOut() { $('outW').value = toU(outW); $('outH').value = toU(outH); }
-  function resetOut() { outW = Math.round(src.w); outH = Math.round(src.h); showOut(); }
+  const FILL_NAME = '캔버스 꽉 채우기';
+  let fillMode = false;   // 파일이 없을 때: 캔버스 크기 그대로 꽉 찬 네모
+  function resetOut() { outW = fillMode ? src.w : Math.round(src.w); outH = fillMode ? src.h : Math.round(src.h); showOut(); }
+  function refill() { if (fillMode && outW > 0 && outH > 0) makeFill(outW, outH); }
+  function makeFill(w, h) {
+    w = +w.toFixed(3); h = +h.toFixed(3);
+    return loadSvgText(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#000"/></svg>`, FILL_NAME);
+  }
   $('outW').oninput = () => {
     const v = (+$('outW').value || 0) * UNIT[curUnit()]; if (!src || v <= 0) return; outW = v;
     if ($('outLock').checked) { outH = v * src.h / src.w; $('outH').value = toU(outH); }
-    schedule();
+    refill(); schedule();
   };
   $('outH').oninput = () => {
     const v = (+$('outH').value || 0) * UNIT[curUnit()]; if (!src || v <= 0) return; outH = v;
     if ($('outLock').checked) { outW = v * src.w / src.h; $('outW').value = toU(outW); }
-    schedule();
+    refill(); schedule();
   };
   $('outUnit').onchange = () => { $('outW').step = $('outH').step = curUnit() === 'px' ? 1 : 'any'; showOut(); schedule(); };
   $('outLock').onchange = () => { if ($('outLock').checked && src) { outH = outW * src.h / src.w; $('outH').value = toU(outH); schedule(); } };
   $('outReset').onclick = () => { if (src) { resetOut(); schedule(); } };
 
+  function isPhoto(s) {   // 거의 전체가 불투명한 이미지 = 사진
+    const d = s.canvas.getContext('2d').getImageData(0, 0, s.canvas.width, s.canvas.height).data;
+    let op = 0, n = 0;
+    for (let i = 3; i < d.length; i += 4 * 17) { n++; if (d[i] > 127) op++; }
+    return op / n > 0.9;
+  }
+  function patternDefaults() {   // 기본 패턴: 끝까지 꽉 차게 (경계 점 안 자르고, 가장자리도 점이 남게)
+    $('mode').value = 'linear'; $('ignoreWhite').checked = true; $('noCut').checked = false;
+    $('gap').value = 11; $('max').value = 9; $('min').value = 35;
+    syncLabels(); syncMode();
+  }
+  $('patBtn').onclick = () => { patternDefaults(); makeFill(1000, 1000); };   // 사진 크기와 상관없이 기본 크기로
   function setSource(s) {
-    src = s; resetOut();
+    if (live && s.name !== CAM_NAME) camStop(false);
+    src = s; fillMode = s.name === FILL_NAME; resetOut();
     $('fname').textContent = s.name;
+    $('zonePattern').classList.toggle('on', fillMode); $('zonePhoto').classList.toggle('on', !fillMode);
+    if (!fillMode) {   // 파일을 열면 항상 명암 따라
+      $('mode').value = 'luma'; syncMode();
+    }
+    if (!fillMode && isPhoto(s)) {   // 사진은 촘촘하게
+      $('ignoreWhite').checked = false; $('noCut').checked = false;
+      $('gap').value = 8; $('max').value = 9; $('min').value = 0; $('gamma').value = 60;
+      syncLabels(); syncMode();
+    }
     analyze(); schedule();
   }
 
@@ -376,7 +443,7 @@
     }
   }
 
-  function analyze() {
+  function analyze(fast) {
     const cv = src.canvas, W = cv.width, H = cv.height;
     const data = cv.getContext('2d').getImageData(0, 0, W, H).data;
     const ignoreWhite = $('ignoreWhite').checked;
@@ -393,7 +460,7 @@
       if (inn) { any = true; const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     }
     if (!any) { ana = null; setStatus('모양을 찾지 못했어요. 흰색 모양이면 "흰 배경은 모양에서 제외"를 꺼보세요.', true); return; }
-    edt(grid, W, H);
+    if (fast) { for (let i = 0; i < W * H; i++) if (grid[i]) grid[i] = 1e6; } else edt(grid, W, H);
     let maxD = 0;
     for (let i = 0; i < W * H; i++) if (grid[i] > maxD) maxD = grid[i];
     const k = src.k;
@@ -468,13 +535,12 @@
     let pMin = Infinity, pMax = -Infinity;
     for (const [x, y] of [[bbox.x0, bbox.y0], [bbox.x1, bbox.y0], [bbox.x0, bbox.y1], [bbox.x1, bbox.y1]]) { const p = x * dx + y * dy; pMin = Math.min(pMin, p); pMax = Math.max(pMax, p); }
 
-    const cA = Math.cos(a), sA = Math.sin(a);
-    const gx = (bbox.x0 + bbox.x1) / 2, gy = (bbox.y0 + bbox.y1) / 2;
+        const gx = (bbox.x0 + bbox.x1) / 2, gy = (bbox.y0 + bbox.y1) / 2;
     const n = Math.ceil(Math.hypot(bw, bh) / 2 / S) + 1;
     const out = [];
     for (let i = -n; i <= n; i++) {
       for (let j = -n; j <= n; j++) {
-        const x = gx + (i * cA - j * sA) * S, y = gy + (i * sA + j * cA) * S;
+        const x = gx + i * S, y = gy + j * S;   // 격자는 고정, 각도는 점 모양만 회전
         const px = Math.round(x * k + M), py = Math.round(y * k + M);
         if (px < 0 || py < 0 || px >= W || py >= H) continue;
         const idx = py * W + px;
@@ -516,47 +582,9 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
-  // ---------- 도형 직접 만들기 ----------
-  const MK_LABEL = { square: '네모', rounded: '둥근 네모', circle: '원', heart: '하트', star: '별', triangle: '삼각형', diamond: '마름모', hexagon: '육각형', cross: '십자' };
-  function mkPath(kind, w, h, r) {
-    const P = pts => 'M' + pts.map(([x, y]) => (+x.toFixed(2)) + ' ' + (+y.toFixed(2))).join('L') + 'Z';
-    switch (kind) {
-      case 'square':   return `<rect width="${w}" height="${h}"/>`;
-      case 'rounded': { const rr = Math.min(w, h) * r / 100; return `<rect width="${w}" height="${h}" rx="${rr}" ry="${rr}"/>`; }
-      case 'circle':   return `<ellipse cx="${w / 2}" cy="${h / 2}" rx="${w / 2}" ry="${h / 2}"/>`;
-      case 'heart': {
-        const X = v => v / 100 * w, Y = v => v / 90 * h;   // 100 x 90 기준으로 그린 하트를 가로세로에 맞게 늘림
-        return `<path d="M${X(50)} ${Y(90)}C${X(10)} ${Y(60)} ${X(0)} ${Y(40)} ${X(0)} ${Y(28)}C${X(0)} ${Y(12)} ${X(12)} ${Y(2)} ${X(26)} ${Y(2)}C${X(38)} ${Y(2)} ${X(46)} ${Y(9)} ${X(50)} ${Y(18)}C${X(54)} ${Y(9)} ${X(62)} ${Y(2)} ${X(74)} ${Y(2)}C${X(88)} ${Y(2)} ${X(100)} ${Y(12)} ${X(100)} ${Y(28)}C${X(100)} ${Y(40)} ${X(90)} ${Y(60)} ${X(50)} ${Y(90)}Z"/>`;
-      }
-      case 'star': {
-        const raw = [];
-        for (let i = 0; i < 10; i++) { const rr = i % 2 ? 0.382 : 1, t = i * Math.PI / 5 - Math.PI / 2; raw.push([rr * Math.cos(t), rr * Math.sin(t)]); }
-        const xs = raw.map(p => p[0]), ys = raw.map(p => p[1]);
-        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-        return `<path d="${P(raw.map(([x, y]) => [(x - x0) / (x1 - x0) * w, (y - y0) / (y1 - y0) * h]))}"/>`;
-      }
-      case 'triangle': return `<path d="${P([[w / 2, 0], [w, h], [0, h]])}"/>`;
-      case 'diamond':  return `<path d="${P([[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]])}"/>`;
-      case 'hexagon':  return `<path d="${P([[w * .25, 0], [w * .75, 0], [w, h / 2], [w * .75, h], [w * .25, h], [0, h / 2]])}"/>`;
-      case 'cross': {
-        const a = w / 3, b = h / 3;
-        return `<path d="${P([[a, 0], [2 * a, 0], [2 * a, b], [w, b], [w, 2 * b], [2 * a, 2 * b], [2 * a, h], [a, h], [a, 2 * b], [0, 2 * b], [0, b], [a, b]])}"/>`;
-      }
-    }
-  }
-  function makeShape() {
-    const kind = $('mkShape').value;
-    const w = Math.max(10, +$('mkW').value || 1000), h = Math.max(10, +$('mkH').value || 1000), r = +$('mkR').value;
-    $('mkRV').textContent = r + '%';
-    $('mkRRow').style.display = kind === 'rounded' ? '' : 'none';
-    loadSvgText(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><g fill="#000">${mkPath(kind, w, h, r)}</g></svg>`, '만든 도형: ' + MK_LABEL[kind]);
-  }
-  ['mkShape', 'mkW', 'mkH', 'mkR'].forEach(id => { $(id).oninput = makeShape; });
-  $('mkGo').onclick = makeShape;
-  $('mkRRow').style.display = 'none';
-
   // ---------- init ----------
   syncLabels(); syncMode();
+  patternDefaults(); makeFill(1000, 1000);
   // 포트폴리오 데모: 처음 열면 기말 프로젝트 하프톤(핑크 별)을 보여 줌
   const DEMO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="1092" height="814" viewBox="0 0 1092 814"><rect width="1092" height="814" fill="#000"/></svg>'; // 미리보기 회색 창(1092x814)을 꽉 채우는 면
   const DEMO = {"shape": "star", "color": "#E66AA3", "mode": "linear", "dir": 90, "max": 24, "gap": 28, "min": 0, "angle": 45, "gamma": 35, "invert": false};
@@ -570,6 +598,12 @@
   };
   window.applyDemo(DEMO);
   loadSvgText(DEMO_SVG, 'star halftone');
+  // 실험실에서 열면 처음 화면은 카메라 실시간 하프톤 (카메라를 허락하지 않으면 핑크 별 예시가 그대로 보임)
+  (async () => {
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return;
+    try { const p = await navigator.permissions.query({ name: 'camera' }); if (p.state === 'denied') return; } catch (e) {}   // 이미 거절했으면 조용히 별 예시만
+    setTimeout(() => $('camBtn').click(), 300);
+  })();
 })();
 </script>
 </body>
