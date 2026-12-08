@@ -203,6 +203,7 @@ function route() {
   if (target === 'project' && currentPage !== 'project') cameFrom = currentPage;
   // 홈 -> Work: 떠다니던 동그라미 자리를 기억해 두었다가 Work 한 줄로 날아가 정렬되게
   const prevPage = currentPage;
+  if (prevPage === 'playground' && target !== 'playground' && typeof Badge !== 'undefined') Badge.fromRoam = { ...Badge.off }; // 뛰던 자리에서 돌아가도록
   const flyFrom = currentPage === 'home' && target === 'work' && !param && Home.running
     ? Home.bubbles.map((b) => ({ id: b.w.id, r: b.el.getBoundingClientRect() })) : null;
   currentPage = target;
@@ -221,10 +222,14 @@ function route() {
   }
   if (flyFrom) Work.flyIn(flyFrom);
   else if (target === 'work' && !param) Work.popIn(); // 다른 페이지에서 올 때: 정렬된 자리에서 차례로 통통
+  Badge.quietUntil = performance.now() + 600;
   Badge.update();
   Badge.free = false;
   if (target === 'playground' && typeof Desk !== 'undefined' && Desk.el) requestAnimationFrame(() => Desk.layout()); // 바탕화면 아이콘 자리 잡기
   if (target === 'playground' && typeof PG !== 'undefined' && PG.stage) PG.enter(); // 들어올 때마다 멀리서 시작
+  // Playground에서는 토끼를 아이맥과 같은 무대에 넣어 둠: 모니터로 다가가면 토끼가 모니터 뒤에 가려짐
+  { const bd = document.getElementById('homeBadge'), stg = document.getElementById('pgStage');
+    if (bd && stg) { const want = target === 'playground' ? stg : document.body; if (bd.parentElement !== want) want.appendChild(bd); } }
   setTimeout(() => Badge.settle(), 40); // 페이지가 바뀌면 토끼 제자리(홈은 문구 위)로, 색도 다시 고름
 }
 window.addEventListener('hashchange', route);
@@ -702,7 +707,7 @@ const WORK_LIVE = {
   },
 };
 // 이미지는 없어도 Work 호버용 대표 이미지(cover.webp)가 있는 작업
-const WORK_COVERS = new Set(['tinyworld']);
+const WORK_COVERS = new Set(['tinyworld', 'memes']); // 상세 이미지는 없어도 대표 이미지는 있는 작업
 // 대표 이미지 파일이 cover.webp가 아닌 작업 (Tiny World는 직접 만든 보라색 로고 타이포)
 const COVER_FILE = { tinyworld: 'cover.svg' };
 
@@ -728,6 +733,8 @@ const META = {
 };
 
 /* ---------- 공통: 오른쪽 위 홈 버튼 (스크롤 = 한 바퀴) ---------- */
+// 토끼 크기가 바뀔 때(헤더 34px ↔ 돌아다닐 때 62px) 갑자기 커지거나 작아지지 않게, 위치 이동과 상관없이 크기만 부드럽게
+const BUNNY_SIZE_T = 'width 1.4s cubic-bezier(.4,0,.2,1), height 1.4s cubic-bezier(.4,0,.2,1)'; // 스으윽
 const Badge = {
   timer: null,
   init() {
@@ -742,14 +749,16 @@ const Badge = {
   place(x, y) { const b = document.getElementById('homeBadge'); b.style.transform = x || y ? `translate(${x}px, ${y}px)` : ''; },
   // 움직일 수 있는 범위: 원래 자리의 화면 가장자리 여백(위, 오른쪽)을 네 방향 모두 똑같이 지킴
   clamp(x, y) {
+    // Playground에서 뛰는 범위: 헤더 아래부터 화면 안쪽까지 (가장자리에 잘리지 않게).
+    // 토끼는 오른쪽 위 모서리 기준이라, 커지는 중이어도 다 커진 크기(62px)로 계산
     const b = document.getElementById('homeBadge');
     const t = b.style.transform; b.style.transform = '';
     const r = b.getBoundingClientRect(); b.style.transform = t;
-    const vw = document.documentElement.clientWidth, vh = innerHeight;
-    const mx = vw - r.right, my = r.top; // 원래 오른쪽 여백, 위 여백
+    const vw = document.documentElement.clientWidth, vh = innerHeight, S = 62, M = 14;
+    const navB = ($('.nav') && $('.nav').getBoundingClientRect().bottom) || 56;
     return {
-      x: Math.max(mx - r.left, Math.min(x, vw - mx - r.right)),
-      y: Math.max(my - r.top, Math.min(y, vh - my - r.bottom)),
+      x: Math.max(M - r.right + S, Math.min(x, vw - M - r.right)),
+      y: Math.max(navB + 8 - r.top, Math.min(y, vh - M - S - r.top)),
     };
   },
   roaming() { return document.body.dataset.page === 'playground'; },
@@ -768,10 +777,12 @@ const Badge = {
       b.style.setProperty('--bunny2', getComputedStyle($('.nav .logo')).color);
       const tr = b.style.transform; b.style.transform = '';
       const r = b.getBoundingClientRect(); b.style.transform = tr;
+      // 크기가 바뀌는 중이어도 정확하도록: 토끼는 오른쪽 위 모서리 기준이므로, 헤더에서의 최종 크기(34px)로 중심을 계산
+      const D = 34, cx = r.right - D / 2, cy = r.top + D / 2;
       // 세로: 헤더 글자(AUDREY, 메뉴)의 가운데에 맞추고, 토끼는 몸통이 아래쪽에 몰려 있어 낮아 보이므로 살짝 올림 (시각 보정)
       const lr = $('.nav .logo').getBoundingClientRect();
-      const lift = r.height * 0.1 + 2; // +2px 더 위로
-      return { x: s.left + s.width / 2 - (r.left + r.width / 2), y: lr.top + lr.height / 2 - lift - (r.top + r.height / 2) };
+      const lift = D * 0.1 + 2; // +2px 더 위로
+      return { x: s.left + s.width / 2 - cx, y: lr.top + lr.height / 2 - lift - cy };
     }
     const t = page === 'home' && $('#dropText').getBoundingClientRect();
     if (!t || !t.width) return { x: 0, y: 0 };
@@ -783,19 +794,50 @@ const Badge = {
   settle(animate = true) {
     if (this.roaming() || this.held) return;
     const b = document.getElementById('homeBadge');
+    // Playground에서 돌아올 땐 크기가 날아오는 동안(0.5초) 다 작아지도록, 크기 바뀌기 전에 빠른 전환으로
+    if (this.fromRoam) b.style.transition = 'width .5s cubic-bezier(.4,0,.2,1), height .5s cubic-bezier(.4,0,.2,1)';
     this.off = this.anchor();
     b.classList.remove('running', 'left');
-    if (b.classList.contains('docked') && this.dockArrived) { b.style.transition = 'none'; this.place(this.off.x, this.off.y); setTimeout(() => this.tone(), 30); return; }
-    b.style.transition = animate ? 'transform .5s cubic-bezier(.3,1.3,.5,1)' : 'none';
+    if (b.classList.contains('docked')) {
+      if (!this.fromRoam) b.style.transition = BUNNY_SIZE_T;
+      this.place(this.off.x, this.off.y); setTimeout(() => this.tone(), 30);
+      // Playground에서 뛰어다니다 왔으면: 뛰던 자리에서 헤더 이름 앞으로 쏘옥 날아와 살짝 지나쳤다 쫀득하게 앉음
+      const f = this.fromRoam; this.fromRoam = null;
+      if (f) { this.dockArrived = true; this.flyBack(b, f, this.off); } // 날아오는 동안 먼저 다 작아지고, 도착해서 탱글로 마무리
+      return;
+    } // 헤더 자리는 항상 바로
+    // Playground에서 뛰다가 메인으로: 뛰던 자리에서 문구 위로 이어서 쏘옥 (순간이동하지 않게)
+    const f = this.fromRoam; this.fromRoam = null;
+    b.style.transition = animate && !f ? 'transform .5s cubic-bezier(.3,1.3,.5,1), ' + BUNNY_SIZE_T : BUNNY_SIZE_T;
     this.place(this.off.x, this.off.y);
+    if (f) { this.tx = 0; } // 메인으로 갈 때는 날아오는 모션 없이 문구 위 자리로 바로
     setTimeout(() => this.tone(), animate ? 520 : 30);
   },
+  // 뛰던 자리(f)에서 새 자리(t)로 쏘옥 날아와, 살짝 지나쳤다 쫀득하게 앉음 (크기는 CSS가 따로 스르륵 바꿈)
+  flyBack(b, f, t) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // 탱글: 스프링처럼 목표를 지나쳤다 돌아오기를 몇 번 반복하며 잦아듦, 움직임 방향으로 늘어났다 눌림
+    const dx = t.x - f.x, dy = t.y - f.y, d = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx);
+    const frames = [], N = 48, T = .64; // 앞 64%: 날아감, 뒤 36%: 짧고 빠르게 탱글
+    let prev = 0;
+    for (let k = 0; k <= N; k++) {
+      const u = k / N, v = u < T ? 0 : (u - T) / (1 - T);
+      const pos = u < T ? (u / T) ** 2 * (3 - 2 * (u / T)) : 1;
+      const damp = Math.exp(-5 * v), off = u < T ? 0 : damp * Math.sin(v * Math.PI * 4) * Math.min(8, d * .05); // 작게 지나쳤다 돌아옴
+      const vel = (pos - prev) * N; prev = pos;
+      const st = u < T ? Math.min(.12, vel * .04) : damp * Math.cos(v * Math.PI * 4) * .1;
+      const x = f.x + dx * pos + Math.cos(ang) * off, y = f.y + dy * pos + Math.sin(ang) * off;
+      frames.push({ transform: `translate(${x}px, ${y}px) rotate(${ang}rad) scale(${1 + st}, ${1 - st * .8}) rotate(${-ang}rad)` });
+    }
+    b.animate(frames, { duration: 850, easing: 'linear' });
+  },
+
   drag() {
     const b = document.getElementById('homeBadge');
     let start = null, moved = false;
     b.addEventListener('pointerdown', (e) => {
       start = { x: e.clientX, y: e.clientY, ox: this.off.x, oy: this.off.y }; moved = false;
-      b.setPointerCapture(e.pointerId); b.style.transition = 'none';
+      b.setPointerCapture(e.pointerId); b.style.transition = BUNNY_SIZE_T;
     });
     b.addEventListener('pointermove', (e) => {
       if (!start) return;
@@ -816,7 +858,7 @@ const Badge = {
       this.free = true;
       if (!this.roaming() && Math.hypot(this.off.x - a.x, this.off.y - a.y) < 70) { // 제자리 근처 → 쏙 들어감
         this.off = a; this.free = false;
-        b.style.transition = 'transform .35s cubic-bezier(.3,1.5,.5,1)';
+        b.style.transition = 'transform .35s cubic-bezier(.3,1.5,.5,1), ' + BUNNY_SIZE_T;
       }
       this.place(this.off.x, this.off.y);
       this.rest = performance.now() + 1500; // 놓으면 잠깐 쉬었다가 다시 돌아다님
@@ -847,7 +889,8 @@ const Badge = {
     const step = (now) => {
       const dt = Math.min(50, now - last); last = now;
       const on = this.roaming();
-      if (!on && was) { target = null; this.settle(); } // Playground를 떠나면 제자리로
+      if (!on && was) { target = null; this.settle(); } // Playground를 떠나면 제자리로 (뛰던 자리는 route에서 바로 기억해 둠)
+      if (on && b.classList.contains('docked')) { b.style.transition = BUNNY_SIZE_T; b.classList.remove('docked'); document.body.classList.remove('bunny-docked'); this.dockArrived = false; } // Playground에선 원래 크기로 (부드럽게 커짐)
       was = on;
       if (on && !this.held && !this.hover && now > this.rest) {
         if (!target) {
@@ -863,7 +906,7 @@ const Badge = {
           }
           const tx = target.x - this.off.x, ty = target.y - this.off.y;
           if (Math.abs(ty) > Math.abs(tx) * 1.1) target = { x: target.x, y: this.off.y + Math.sign(ty) * Math.abs(tx) * 1.1 };
-          b.style.transition = 'none';
+          b.style.transition = BUNNY_SIZE_T;
         }
         const dx = target.x - this.off.x, dy = target.y - this.off.y, d = Math.hypot(dx, dy);
         const v = 0.08 * dt; // 1초에 80px
@@ -895,12 +938,11 @@ const Badge = {
       if (!this.roaming() && !this.held && !this.free) {
         const a = this.anchor();
         if (b.classList.contains('docked')) {
-          // 헤더에 앉은 채로 다른 페이지로 갈 때(상세 → Work 등)는 그 자리 그대로. 메인, Playground에서 들어올 때만 날아와 앉음
-          if (this.dockArrived) this.dockSnap = true;
-          const k = this.dockSnap ? 1 : 0.22;
+          // 헤더가 그대로인 페이지끼리(메인, Work, About, 상세) 넘어갈 때는 토끼가 전혀 움직이지 않음
+          const k = 1;
           this.off = { x: this.off.x + (a.x - this.off.x) * k, y: this.off.y + (a.y - this.off.y) * k };
           if (Math.abs(a.x - this.off.x) < .3 && Math.abs(a.y - this.off.y) < .3) { this.off = a; this.dockArrived = true; }
-          b.style.transition = 'none';
+          b.style.transition = BUNNY_SIZE_T;
           this.place(this.off.x, this.off.y);
           this.dockSnap = false;
         }
@@ -919,7 +961,7 @@ const Badge = {
       if (now > this.tgo) { this.tgo = 0; this.trest = now + 300 + Math.random() * 700; b.classList.remove('running'); } // 쉬는 시간 짧게
     }
     this.off = { x: a.x + this.tx, y: a.y };
-    b.style.transition = 'none';
+    b.style.transition = BUNNY_SIZE_T;
     this.place(this.off.x, this.off.y);
   },
   // 토끼 다운로드 창: Playground에서는 바탕화면 창으로, 다른 곳에서는 화면 가운데 떠 있는 창으로
@@ -1003,7 +1045,7 @@ const Badge = {
     top.style.clipPath = d ? `path('${d}')` : 'inset(100%)';
   },
   update() {
-    if (scrollY <= 0) return;
+    if (scrollY <= 0 || performance.now() < (this.quietUntil || 0)) return; // 페이지 전환 직후(맨 위로 스크롤될 때)는 뛰지 않음
     const b = document.getElementById('homeBadge');
     b.classList.add('running');
     clearTimeout(this.timer);
@@ -1201,6 +1243,7 @@ const Desk = {
     w.innerHTML = `<div class="dwin-bar"><div class="dwin-lights"><button type="button" class="dwin-btn dwin-light red dwin-x" aria-label="Close" title="Close"></button><span class="dwin-light yellow off"></span>${full}</div><span class="dwin-title">${app.name}</span><span class="dwin-lights-pad"></span></div>${body}`;
     this.el.appendChild(w);
     w.app = app; this.wins.set(app.name, w);
+    this.syncDock();
     // 처음 자리: 조금씩 계단식으로
     const n = this.wins.size - 1;
     w.insertAdjacentHTML('beforeend', ['nw', 'ne', 'sw', 'se'].map((c) => `<div class="dwin-resize r-${c}" data-c="${c}" aria-hidden="true"></div>`).join(''));
@@ -1252,7 +1295,7 @@ const Desk = {
   // 메뉴바 아래 = 아이콘, 창이 들어갈 수 있는 맨 위
   top() { return 0; }, // 메뉴바를 없애서 맨 위부터 쓸 수 있음
   // 아래 독이 차지하는 높이 (아이콘, 처음 창 크기가 독 뒤로 숨지 않게)
-  dockH() { const d = this.dockEl; return d && d.offsetHeight ? this.el.clientHeight - d.offsetTop : 0; },
+  dockH() { const d = this.dockEl; if (this.el.classList.contains('dock-hidden')) return 0; return d && d.offsetHeight ? this.el.clientHeight - d.offsetTop : 0; }, // 독이 숨어 있으면 맨 아래까지 씀
   // 처음 크기: 실험은 1440x900 화면을 통째로 줄여서 넣고, 그 배율(s)을 기억해 둠
   size(w) {
     const W = this.el.clientWidth, H = this.el.clientHeight - this.top() - this.dockH();
@@ -1303,7 +1346,16 @@ const Desk = {
     });
   },
   focus(w) { this.wins.forEach((x) => x.classList.toggle('front', x === w)); w.style.zIndex = ++this.z; },
-  close(w) { if (!w) return; this.wins.delete(w.app.name); w.remove(); this.syncMax(); },
+  close(w) { if (!w) return; this.wins.delete(w.app.name); w.remove(); this.syncMax(); this.syncDock(); },
+  // 맥의 '독 자동 숨기기': 창이 하나라도 열려 있으면 독이 스윽 내려가 숨고, 화면 맨 아래로 마우스를 가져가면 다시 올라옴
+  syncDock() {
+    if (!this.dockHot && this.dockEl) {
+      this.dockHot = document.createElement('div');
+      this.dockHot.className = 'dock-hot';
+      this.dockEl.before(this.dockHot);
+    }
+    this.el.classList.toggle('dock-hidden', this.wins.size > 0);
+  },
   syncMax() { const st = $('#pgStage'); if (st && !this.el.querySelector('.dwin-max')) st.classList.remove('maxed'); },
   dragWin(w) {
     const bar = w.querySelector('.dwin-bar'); let st = null;
@@ -1359,7 +1411,11 @@ const PG = {
     // 멀리 있을 땐 어디를 눌러도 다가가고(기울어진 모니터 위 클릭이 사파리에서 안 잡히는 경우 대비),
     // 꽉 찬 상태에서 화면 바깥(베젤, 배경)을 누르면 멀어짐
     st.addEventListener('click', (e) => {
-      if (this.target < .5) this.set(1);
+      if (this.target < .5) {
+        // 멀리 있을 땐 모니터(화면 위 사각 영역)를 눌렀을 때만 다가감. 바깥 배경을 누르면 아무 일 없음
+        const r = this.rig.getBoundingClientRect();
+        if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) this.set(1);
+      }
       // (창 닫기처럼 누른 요소가 클릭 도중 지워진 경우도 바탕화면 안을 누른 것으로 봄: 이벤트 경로로 확인)
       else if (!e.composedPath().some((el) => el.id === 'desk')) this.set(0);
     });
@@ -1375,7 +1431,24 @@ const PG = {
     const max = [...document.querySelectorAll('#desk .dwin.dwin-max')].sort((a, b) => (+b.style.zIndex || 0) - (+a.style.zIndex || 0))[0];
     if (max) Desk.maximize(max); else this.set(0);
   },
-  enter() { this.cur = this.target = 0; this.render(); if (!this.running) { this.running = true; this.frame(); } },
+  // 들어오면 모니터 화면 가운데에서 반투명 동그라미가 누르라는 듯 세 번 반짝이고 사라짐
+  tapHint() {
+    const disp = this.rig && this.rig.querySelector('.pg-display');
+    if (!disp || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let h = disp.querySelector('.pg-tap');
+    if (!h) { h = document.createElement('span'); h.className = 'pg-tap'; h.setAttribute('aria-hidden', 'true'); disp.appendChild(h); }
+    h.getAnimations().forEach((a) => a.cancel());
+    clearTimeout(this.tapT);
+    this.tapT = setTimeout(() => {
+      if (this.target > .3) return; // 이미 다가가고 있으면 생략
+      h.animate([
+        { opacity: 0, transform: 'translate(-50%, -50%) scale(.55)' },
+        { opacity: .55, transform: 'translate(-50%, -50%) scale(.8)', offset: .25 },
+        { opacity: 0, transform: 'translate(-50%, -50%) scale(1.35)' },
+      ], { duration: 900, iterations: 3, easing: 'ease-out' });
+    }, 700);
+  },
+  enter() { this.tapHint(); this.cur = this.target = 0; this.render(); if (!this.running) { this.running = true; this.frame(); } },
   frame() {
     if (!this.active()) { this.running = false; return; }
     this.cur = this.lerp(this.cur, this.target, .09);
@@ -1812,7 +1885,7 @@ var Peek = { // var: 상세페이지로 바로 열어도(처음 route가 먼저 
       a.querySelector('.peek-name').textContent = w.title;
       a.querySelector('.peek-lname').textContent = w.title;
       a.querySelector('.peek-title').textContent = w.title;
-      const dot = a.querySelector('.peek-dot'); dot.innerHTML = ''; const c = makeCircle(w, 56); c.style.position = 'static'; dot.appendChild(c); // 가장자리에 반쯤 걸치는 작업 동그라미
+      const dot = a.querySelector('.peek-dot'); dot.innerHTML = ''; const c = makeCircle(w, 80); c.style.position = 'static'; dot.appendChild(c); // 가장자리에 반쯤 걸치는 작업 동그라미
     });
   },
   // 새 작업이 넘긴 방향에서 밀려 들어옴 (화살표, 슥슥 넘기기, 양옆 미리보기 눌렀을 때)

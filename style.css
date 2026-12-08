@@ -1714,3 +1714,39 @@ html[data-theme="motto"] #desk .desk-icon.on span, html[data-theme="butter"] #de
 .exp-loading-text { font-family: var(--pretendard); font-size: 12px; opacity: .7; }
 @keyframes expSpin { to { transform: rotate(360deg); } }
 .paw { transition: opacity .98s ease; }
+
+/* Dock auto-hide (like macOS): slides down while any window is open; comes back when the mouse reaches the bottom edge */
+#desk .dock { transition: transform .38s cubic-bezier(.3,.8,.3,1); }
+#desk.dock-hidden .dock { transform: translateX(-50%) translateY(calc(100% + 2cqw)); }
+#desk .dock-hot { position: absolute; left: 0; right: 0; bottom: 0; height: 1.4cqw; min-height: 8px; z-index: 7999; }
+#desk.dock-hidden .dock-hot:hover + .dock, #desk.dock-hidden .dock:hover { transform: translateX(-50%); transition-delay: .05s; }
+
+/* Playground: only the iMac is clickable from afar; a soft tap hint pulses on the screen when you arrive */
+.pg-stage:not(.zoomed) { cursor: default; }
+.pg-stage:not(.zoomed) .pg-rig { cursor: pointer; }
+.pg-tap { position: absolute; left: 50%; top: 50%; width: 12%; aspect-ratio: 1; border-radius: 50%; pointer-events: none; z-index: 9500;
+  background: rgba(255,255,255,.75); box-shadow: 0 0 0 2px rgba(255,255,255,.9), 0 6px 24px rgba(60,20,70,.18); opacity: 0; transform: translate(-50%, -50%); }
+.pg-tap { background: color-mix(in srgb, var(--ink) 30%, transparent); box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 6px 24px rgba(60,20,70,.2); }
+
+/* Playground: the bunny lives in the iMac stage, between the background and the monitor once you zoom in */
+#pgStage > .home-badge { z-index: 30; }
+.pg-stage .pg-rig { z-index: 2; }
+.pg-stage.zoomed > .home-badge, body.pg-zoomed #pgStage > .home-badge { z-index: 1; }
+/* Bunny size changes (header 34px ↔ roaming 62px) grow and shrink smoothly instead of popping */
+.bunny-badge { transition: width .7s cubic-bezier(.3,1.2,.4,1), height .7s cubic-bezier(.3,1.2,.4,1); }
+.bunny-badge { transition: width 1.4s cubic-bezier(.4,0,.2,1), height 1.4s cubic-bezier(.4,0,.2,1); }
+/* Header bunny: no flip/turn animation when it lands in the header */
+.bunny-badge.docked .bunny-jump, .bunny-badge.docked .bunny-jump path { transition: none !important; }
+
+/* Wide screens: tighter header spacing (logo ↔ menu, and between menu items), same on every page */
+@media (min-width: 1301px) {
+  .nav, body.on-home .nav, body:not(.on-home) .nav { gap: clamp(20px, 2vw, 36px); }
+  .nav nav, body.on-home .nav nav, body:not(.on-home) .nav nav { gap: clamp(14px, 1.2vw, 22px); }
+}
+
+/* Peek edge circles one size up (56 → 80px): keep them half off the edge */
+body.peek-c .peek { width: 150px; }
+body.peek-c .peek-prev .peek-label { left: -40px; }
+body.peek-c .peek-next .peek-label { right: -40px; }
+body.peek-c .peek-prev:hover .peek-label { transform: translate(32px, -50%); }
+body.peek-c .peek-next:hover .peek-label { transform: translate(-32px, -50%); }
