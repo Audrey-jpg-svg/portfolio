@@ -705,7 +705,7 @@ const Work = {
 };
 
 // 상세 페이지 이미지 수 (images/work/<id>/01.jpg, 02.jpg ... Figma 보드에서 잘라 낸 것)
-const WORK_IMAGES = { towercat: 4, sweeten: 2, jongno: 6, wildwild: 4 };
+const WORK_IMAGES = { towercat: 4, sweeten: 2, jongno: 7, wildwild: 4 };
 // 실제로 써 볼 수 있는 작업: 상세 페이지 맨 위에 진짜 웹을 띄우고, 짧은 설명 세 줄
 const WORK_LIVE = {
   tinyworld: {
