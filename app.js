@@ -581,7 +581,7 @@ const Work = {
       a.innerHTML = `<span class="work-name">${NAME_HTML[w.id] || w.title}</span>`;
       a.prepend(makeCircle(w, 100));
       // 대표 이미지 = images/work/<id>/cover.webp (상세 이미지에서 골라 만든 것, 미리 불러 둠)
-      const cover = WORK_IMAGES[w.id] || WORK_COVERS.has(w.id) ? `images/work/${w.id}/${COVER_FILE[w.id] || 'cover.webp'}` : '';
+      const cover = WORK_IMAGES[w.id] || WORK_COVERS.has(w.id) ? `images/work/${w.id}/${COVER_FILE[w.id] || 'cover.webp'}?v=${ASSET_V}` : '';
       if (cover) { const pre = new Image(); pre.src = cover; }
       const show = () => {
         $('#workCaption').innerHTML = (DESC[w.id] || '').replace(/<br>/g, ' '); // 호버 설명은 한 줄로
@@ -704,15 +704,16 @@ const Work = {
   fillTitlePanel() {}, // 예전 첫 줄 패널 (지금은 가운데 한 줄이 대신함)
 };
 
+// 이미지를 바꾸면 이 값을 올려서 브라우저가 예전 이미지를 쓰지 않게 함
+var ASSET_V = '20261210b'; // var: 처음 로딩 때 위쪽 코드가 먼저 불러도 안전하게
 // 상세 페이지 이미지 수 (images/work/<id>/01.jpg, 02.jpg ... Figma 보드에서 잘라 낸 것)
-const WORK_IMAGES = { towercat: 4, sweeten: 2, jongno: 7, wildwild: 4 };
+const WORK_IMAGES = { towercat: 4, sweeten: 2, jongno: 3, wildwild: 4, tinyworld: 7, ihatesweets: 3, memes: 3 };
 // 실제로 써 볼 수 있는 작업: 상세 페이지 맨 위에 진짜 웹을 띄우고, 짧은 설명 세 줄
 const WORK_LIVE = {
   tinyworld: {
     url: 'https://tiny-world-nu.vercel.app',
-    hero: 'images/work/tinyworld/hero.webp',      // 툴 전체 화면 캡처 (누르면 실제 툴로)
-    unfold: 5,                                       // 만다라 펼치기 단계 이미지 수 (Figma 'Unfold' 컴포넌트, 실제 툴처럼 안쪽부터 펼쳐짐)
-    photos: 'images/work/tinyworld/photos.webp',  // 만다라를 얹은 사진 카드
+    hero: 'images/work/tinyworld/hero.webp',      // 영상 첫 화면 (영상이 뜨기 전에 보임)
+    video: 'images/work/tinyworld/demo.mp4',      // 툴 시연 영상 (누르면 실제 툴로)
   },
 };
 // 이미지는 없어도 Work 호버용 대표 이미지(cover.webp)가 있는 작업
@@ -727,7 +728,8 @@ const DESC = {
   sweeten: 'A series of desk objects that started from jelly.',
   wildwild: 'Thumbnails, posters, and event graphics made during my internship at a performance production company.',
   towercat: 'A Wi-Fi router reimagined as a retro game console.<br>Turning a desk essential that spoils the view into something worth showing off.',
-  memes: 'A Windows-style archive of my college years, told through the memes I used and the ones that trended along the way.',
+  memes: 'A backup record of the memes I used through college, made into a book in the style of Windows 7 and Vista.',
+  ihatesweets: 'A type tool where every letter is a dessert, watched over by a tooth who claims to hate sweets.',
 };
 
 // Year, team size and role shown under the domains on the project page
@@ -1146,19 +1148,20 @@ const Project = {
     // 설명 + 작업 이미지 (없으면 준비 중 문구)
     $('#projectDesc').innerHTML = (DESC[w.id] || '').split('<br>').map((t) => `<span class="desc-line">${t}</span>`).join(''); // 문장마다 따로 줄 균등하게
     const n = WORK_IMAGES[w.id] || 0, body = $('#projectBody');
-    body.innerHTML = Array.from({ length: n }, (_, k) => `<img src="images/work/${w.id}/${String(k + 1).padStart(2, '0')}.webp" alt="${w.title} ${k + 1}" loading="${k ? 'lazy' : 'eager'}" decoding="async">`).join('');
+    body.innerHTML = Array.from({ length: n }, (_, k) => `<img src="images/work/${w.id}/${String(k + 1).padStart(2, '0')}.webp?v=${ASSET_V}" alt="${w.title} ${k + 1}" loading="${k ? 'lazy' : 'eager'}" decoding="async">`).join('');
     const live = WORK_LIVE[w.id];
     if (live) {
       body.insertAdjacentHTML('afterbegin', `
         <a class="live-hero" href="${live.url}" target="_blank" rel="noopener" aria-label="Open ${w.title}">
-          <img src="${live.hero}" alt="${w.title} screen">
+          ${live.video ? `<video src="${live.video}" poster="${live.hero}" autoplay muted loop playsinline preload="metadata" aria-label="${w.title} demo"></video>` : `<img src="${live.hero}" alt="${w.title} screen">`}
           <span class="live-cta">Try ${w.title}</span>
-        </a>
-        <div class="tw-unfold" role="img" aria-label="Mandala unfolding" title="Click to replay">${Array.from({ length: live.unfold }, (_, k) => `<img src="images/work/${w.id}/unfold-${k + 1}.webp" alt="">`).join('')}</div>
-        <img class="tw-photos" src="${live.photos}" alt="Photo cards with mandalas" loading="lazy">`);
+        </a>${live.unfold ? `
+        <div class="tw-unfold" role="img" aria-label="Mandala unfolding" title="Click to replay">${Array.from({ length: live.unfold }, (_, k) => `<img src="images/work/${w.id}/unfold-${k + 1}.webp" alt="">`).join('')}</div>` : ''}${live.photos ? `
+        <img class="tw-photos" src="${live.photos}" alt="Photo cards with mandalas" loading="lazy">` : ''}`);
       // 만다라 펼치기: 화면에 들어오면 단계 이미지를 하나씩 켜며 안쪽에서 바깥으로 펼침.
       // 다 펼친 뒤 잠깐 머물렀다가 처음부터 다시 (계속 반복, 다른 페이지로 가면 멈춤. 누르면 바로 다시)
       const uf = body.querySelector('.tw-unfold');
+      if (uf) {
       const timers = [];
       const play = () => {
         timers.forEach(clearTimeout); timers.length = 0;
@@ -1179,6 +1182,7 @@ const Project = {
       Project.unfoldCheck = unfoldCheck;
       window.addEventListener('scroll', unfoldCheck, { passive: true });
       setTimeout(unfoldCheck, 300);
+      }
     }
     $('#page-project .placeholder').hidden = n > 0 || !!live;
     // 아래 좌우 화살표: 이전 작업 / 다음 작업
@@ -1946,7 +1950,7 @@ var Peek = { // var: 상세페이지로 바로 열어도(처음 route가 먼저 
       const a = $('.peek-' + k); if (!a) return;
       a.href = '#project/' + w.id; a.setAttribute('aria-label', (k === 'next' ? 'Next work: ' : 'Previous work: ') + w.title);
       const img = a.querySelector('.peek-img'); img.innerHTML = '';
-      const cover = WORK_IMAGES[w.id] || WORK_COVERS.has(w.id) ? `images/work/${w.id}/${COVER_FILE[w.id] || 'cover.webp'}` : '';
+      const cover = WORK_IMAGES[w.id] || WORK_COVERS.has(w.id) ? `images/work/${w.id}/${COVER_FILE[w.id] || 'cover.webp'}?v=${ASSET_V}` : '';
       if (cover) img.innerHTML = `<img src="${cover}" alt="" loading="lazy">`;
       else { const c = makeCircle(w, 120); c.style.position = 'static'; img.appendChild(c); }
       a.querySelector('.peek-name').textContent = w.title;

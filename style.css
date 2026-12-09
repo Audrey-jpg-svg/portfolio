@@ -1754,3 +1754,9 @@ body.peek-c .peek-next:hover .peek-label { transform: translate(-32px, -50%); }
 /* 실험실 -> 메인: 토끼가 헤더로 날아가는 동안 헤더 토끼는 잠깐 숨김 (도착하면 바뀜) */
 body.bunny-flying .logo-bunny { visibility: hidden; }
 .bunny-flyer { transform-origin: 50% 50%; }
+
+/* Tiny World: demo video in the live hero (same frame as the screenshot it replaces) */
+.live-hero video { display: block; width: 100%; height: auto; border: 1.5px solid var(--ink); box-sizing: border-box; background: #000; }
+
+/* Tiny World demo video: no outline */
+.live-hero video { border: 0 !important; }
