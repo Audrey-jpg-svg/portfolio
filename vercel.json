@@ -1,0 +1,7 @@
+{
+  "trailingSlash": true,
+  "rewrites": [
+    { "source": "/tinyworld/", "destination": "https://tiny-world-nu.vercel.app/" },
+    { "source": "/tinyworld/:path*", "destination": "https://tiny-world-nu.vercel.app/:path*" }
+  ]
+}

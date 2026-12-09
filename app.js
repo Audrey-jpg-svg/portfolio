@@ -204,6 +204,7 @@ function route() {
   // 홈 -> Work: 떠다니던 동그라미 자리를 기억해 두었다가 Work 한 줄로 날아가 정렬되게
   const prevPage = currentPage;
   if (prevPage === 'playground' && target !== 'playground' && typeof Badge !== 'undefined') Badge.fromRoam = { ...Badge.off }; // 뛰던 자리에서 돌아가도록
+  if ((prevPage === 'home' || prevPage === null) && target !== 'home' && target !== 'playground' && typeof Badge !== 'undefined') { Badge.snapUntil = performance.now() + (prevPage === null ? 1500 : 400); const bd = document.getElementById('homeBadge'); if (bd) { bd.getAnimations().forEach((a) => a.cancel()); bd.style.transition = 'none'; } } // 메인에서 헤더 있는 페이지로: 토끼는 헤더 자리에 그대로 (모션 없음). 새로고침해서 바로 헤더 있는 페이지로 열릴 때(prevPage null)도 똑같이: 커졌다 줄어드는 모션 없음
   const flyFrom = currentPage === 'home' && target === 'work' && !param && Home.running
     ? Home.bubbles.map((b) => ({ id: b.w.id, r: b.el.getBoundingClientRect() })) : null;
   currentPage = target;
@@ -713,7 +714,7 @@ const COVER_FILE = { tinyworld: 'cover.svg' };
 
 // 작업 한 줄 설명
 const DESC = {
-  jongno: "A welcome kit of keyrings and pouches that links Jongno's four keywords to its landmarks.",
+  jongno: "Four keywords that open up a hidden Jongno.<br>A welcome kit of keyrings and pouches that links each keyword to its landmarks.",
   tinyworld: 'A graphic tool that reads the five elements and zodiac animal in your birth date to draw your own mandala.',
   sweeten: 'A series of desk objects that started from jelly.',
   wildwild: 'Thumbnails, posters, and event graphics made during my internship at a performance production company.',
@@ -740,6 +741,16 @@ const Badge = {
   init() {
     // 스크롤하는 동안 말이 달리고, 멈추고 0.25초 뒤에 멈춤
     window.addEventListener('scroll', () => { this.update(); this.toneSoon(); }, { passive: true });
+    // 헤더에 앉은 토끼(Work, About만): 마우스를 움직이는 동안에도 스크롤할 때처럼 제자리에서 뜀
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || this.held || performance.now() < (this.quietUntil || 0)) return;
+      const b = document.getElementById('homeBadge');
+      const pg = document.body.dataset.page;
+      if (!b || !b.classList.contains('docked') || (pg !== 'work' && pg !== 'about')) return; // Work, About에서만
+      b.classList.add('running');
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => b.classList.remove('running'), 250);
+    }, { passive: true });
     window.addEventListener('resize', () => this.toneSoon());
     this.drag();
   },
@@ -799,7 +810,7 @@ const Badge = {
     this.off = this.anchor();
     b.classList.remove('running', 'left');
     if (b.classList.contains('docked')) {
-      if (!this.fromRoam) b.style.transition = BUNNY_SIZE_T;
+      if (!this.fromRoam) b.style.transition = performance.now() < (this.snapUntil || 0) ? 'none' : BUNNY_SIZE_T;
       this.place(this.off.x, this.off.y); setTimeout(() => this.tone(), 30);
       // Playground에서 뛰어다니다 왔으면: 뛰던 자리에서 헤더 이름 앞으로 쏘옥 날아와 살짝 지나쳤다 쫀득하게 앉음
       const f = this.fromRoam; this.fromRoam = null;
@@ -942,7 +953,7 @@ const Badge = {
           const k = 1;
           this.off = { x: this.off.x + (a.x - this.off.x) * k, y: this.off.y + (a.y - this.off.y) * k };
           if (Math.abs(a.x - this.off.x) < .3 && Math.abs(a.y - this.off.y) < .3) { this.off = a; this.dockArrived = true; }
-          b.style.transition = BUNNY_SIZE_T;
+          b.style.transition = performance.now() < (this.snapUntil || 0) ? 'none' : BUNNY_SIZE_T;
           this.place(this.off.x, this.off.y);
           this.dockSnap = false;
         }
@@ -1801,6 +1812,9 @@ var DropText = { // var: 첫 화면(홈)에서 route가 먼저 불려도 에러 
 DropText.split();
 
 // 처음 열 때도 토끼가 헤더 자리에 앉게 (폰트가 늦게 와서 이름 폭이 바뀐 뒤 한 번 더)
+// 새로고침(처음 열 때)은 토끼가 헤더 자리에 그냥 있게: 처음 잠깐은 크기, 위치 전환 없이 바로 놓음
+Badge.snapUntil = performance.now() + 2500;
+{ const bd = document.getElementById('homeBadge'); if (bd) bd.style.transition = 'none'; }
 addEventListener('load', () => setTimeout(() => { if (!Badge.free) Badge.settle(false); }, 60));
 if (document.fonts) document.fonts.ready.then(() => { if (!Badge.free) Badge.settle(false); });
 
