@@ -203,7 +203,8 @@ function route() {
   if (target === 'project' && currentPage !== 'project') cameFrom = currentPage;
   // 홈 -> Work: 떠다니던 동그라미 자리를 기억해 두었다가 Work 한 줄로 날아가 정렬되게
   const prevPage = currentPage;
-  if (prevPage === 'playground' && target !== 'playground' && typeof Badge !== 'undefined') Badge.fromRoam = { ...Badge.off }; // 뛰던 자리에서 돌아가도록
+  if (prevPage === 'playground' && target !== 'playground' && typeof Badge !== 'undefined') { Badge.fromRoam = { ...Badge.off }; const bd0 = document.getElementById('homeBadge'); Badge.leaveRect = bd0 ? bd0.getBoundingClientRect() : null; } // 뛰던 자리에서 돌아가도록 (실험실 화면을 숨기기 전에 실제 자리를 재 둠)
+  if (prevPage === 'home' && target === 'playground' && typeof Badge !== 'undefined') Badge.dockNow(); // 메인에서 실험실로: 다른 페이지처럼 헤더 AUDREY 옆에서 커지며 뛰어나감
   if ((prevPage === 'home' || prevPage === null) && target !== 'home' && target !== 'playground' && typeof Badge !== 'undefined') { Badge.snapUntil = performance.now() + (prevPage === null ? 1500 : 400); const bd = document.getElementById('homeBadge'); if (bd) { bd.getAnimations().forEach((a) => a.cancel()); bd.style.transition = 'none'; } } // 메인에서 헤더 있는 페이지로: 토끼는 헤더 자리에 그대로 (모션 없음). 새로고침해서 바로 헤더 있는 페이지로 열릴 때(prevPage null)도 똑같이: 커졌다 줄어드는 모션 없음
   const flyFrom = currentPage === 'home' && target === 'work' && !param && Home.running
     ? Home.bubbles.map((b) => ({ id: b.w.id, r: b.el.getBoundingClientRect() })) : null;
@@ -230,7 +231,14 @@ function route() {
   if (target === 'playground' && typeof PG !== 'undefined' && PG.stage) PG.enter(); // 들어올 때마다 멀리서 시작
   // Playground에서는 토끼를 아이맥과 같은 무대에 넣어 둠: 모니터로 다가가면 토끼가 모니터 뒤에 가려짐
   { const bd = document.getElementById('homeBadge'), stg = document.getElementById('pgStage');
-    if (bd && stg) { const want = target === 'playground' ? stg : document.body; if (bd.parentElement !== want) want.appendChild(bd); } }
+    if (bd && stg) { const want = target === 'playground' ? stg : document.body;
+      if (bd.parentElement !== want) {
+        // 실험실 무대(확대, 축소됨)에서 나올 때: 화면에 실제로 보이던 자리에서 출발하도록 무대 좌표를 화면 좌표로 바꿔 둠
+        const r0 = want === document.body && Badge.fromRoam ? Badge.leaveRect : null; Badge.leaveRect = null;
+        Badge.roamRect = r0 && r0.width ? r0 : null; // 메인으로 갈 때 헤더까지 날아갈 출발 자리
+        want.appendChild(bd);
+        if (r0 && r0.width) { const r1 = bd.getBoundingClientRect(); Badge.fromRoam = { x: Badge.fromRoam.x + (r0.left + r0.width / 2) - (r1.left + r1.width / 2), y: Badge.fromRoam.y + (r0.top + r0.height / 2) - (r1.top + r1.height / 2) }; Badge.place(Badge.fromRoam.x, Badge.fromRoam.y); Badge.off = { ...Badge.fromRoam }; }
+      } } }
   setTimeout(() => Badge.settle(), 40); // 페이지가 바뀌면 토끼 제자리(홈은 문구 위)로, 색도 다시 고름
 }
 window.addEventListener('hashchange', route);
@@ -821,8 +829,53 @@ const Badge = {
     const f = this.fromRoam; this.fromRoam = null;
     b.style.transition = animate && !f ? 'transform .5s cubic-bezier(.3,1.3,.5,1), ' + BUNNY_SIZE_T : BUNNY_SIZE_T;
     this.place(this.off.x, this.off.y);
-    if (f) { this.tx = 0; } // 메인으로 갈 때는 날아오는 모션 없이 문구 위 자리로 바로
+    if (f) { this.tx = 0; if (this.roamRect) this.flyHome(b, this.roamRect); this.roamRect = null; } // 메인으로: 뛰던 자리에서 헤더 AUDREY 옆으로 쏘옥 날아가 탱글, 문구 위 토끼는 그 뒤에 살짝 나타남
     setTimeout(() => this.tone(), animate ? 520 : 30);
+  },
+  // 지금 자리와 상관없이 헤더 AUDREY 옆 자리(34px)에 바로 앉힘 (모션 없음). 메인에서 실험실로 갈 때 출발 자리로 씀
+  dockNow() {
+    const b = document.getElementById('homeBadge'), slotEl = $('#logoSlot'), logo = $('.nav .logo');
+    if (!b || !slotEl || !logo) return;
+    b.getAnimations().forEach((a) => a.cancel());
+    b.style.transition = 'none';
+    b.classList.remove('big', 'running', 'left'); b.classList.add('docked'); document.body.classList.add('bunny-docked');
+    b.style.setProperty('--bunny', getComputedStyle(logo).color); b.style.setProperty('--bunny2', getComputedStyle(logo).color);
+    b.style.transform = ''; const r = b.getBoundingClientRect();
+    const s = slotEl.getBoundingClientRect(), lr = logo.getBoundingClientRect(), D = 34;
+    this.off = { x: s.left + s.width / 2 - (r.right - D / 2), y: lr.top + lr.height / 2 - (D * 0.1 + 2) - (r.top + D / 2) };
+    this.place(this.off.x, this.off.y);
+    void b.offsetWidth; // 이 자리, 이 크기에서 시작한 다음 커지게
+  },
+  // 메인으로 돌아갈 때: 뛰던 토끼(복제본)가 헤더 AUDREY 옆 자리로 날아가며 작아지고 탱글로 앉음. 도착하면 헤더 토끼로 바뀜
+  flyHome(b, r0) {
+    const slotEl = $('#logoSlot');
+    if (!slotEl || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const s = slotEl.getBoundingClientRect();
+    const tx = s.left + s.width / 2, ty = s.top + s.height / 2 - 5.4; // 헤더 토끼(.logo-bunny)와 같은 자리
+    const c = b.cloneNode(true); c.removeAttribute('id'); c.classList.remove('docked', 'big', 'left', 'frozen'); c.classList.add('running', 'bunny-flyer');
+    Object.assign(c.style, { position: 'fixed', left: r0.left + 'px', top: r0.top + 'px', right: 'auto', bottom: 'auto', width: r0.width + 'px', height: r0.height + 'px', margin: '0', transform: 'none', transition: 'none', zIndex: 200, pointerEvents: 'none' });
+    document.body.appendChild(c);
+    document.body.classList.add('bunny-flying'); b.style.visibility = 'hidden';
+    const dx = tx - (r0.left + r0.width / 2), dy = ty - (r0.top + r0.height / 2), d = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx);
+    const k = 34 / r0.width, frames = [], N = 48, T = .64;
+    let prev = 0;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, v = u < T ? 0 : (u - T) / (1 - T);
+      const pos = u < T ? (u / T) ** 2 * (3 - 2 * (u / T)) : 1;
+      const sc = u < T ? 1 + (k - 1) * Math.min(1, (u / T) * 1.15) : k; // 날아가는 동안 먼저 다 작아짐
+      const damp = Math.exp(-5 * v), off = u < T ? 0 : damp * Math.sin(v * Math.PI * 4) * Math.min(8, d * .05);
+      const vel = (pos - prev) * N; prev = pos;
+      const st = u < T ? Math.min(.12, vel * .04) : damp * Math.cos(v * Math.PI * 4) * .1;
+      const x = dx * pos + Math.cos(ang) * off, y = dy * pos + Math.sin(ang) * off;
+      frames.push({ transform: `translate(${x}px, ${y}px) rotate(${ang}rad) scale(${sc * (1 + st)}, ${sc * (1 - st * .8)}) rotate(${-ang}rad)` });
+    }
+    const done = () => {
+      c.remove(); document.body.classList.remove('bunny-flying'); b.style.visibility = '';
+      if (document.body.dataset.page === 'home') b.animate([{ opacity: 0, scale: .6 }, { opacity: 1, scale: 1 }], { duration: 420, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+    };
+    const an = c.animate(frames, { duration: 850, easing: 'linear', fill: 'forwards' });
+    an.onfinish = done; an.oncancel = done;
+    setTimeout(() => { if (c.isConnected) done(); }, 1600); // 혹시 애니메이션이 멈춰도 정리
   },
   // 뛰던 자리(f)에서 새 자리(t)로 쏘옥 날아와, 살짝 지나쳤다 쫀득하게 앉음 (크기는 CSS가 따로 스르륵 바꿈)
   flyBack(b, f, t) {
