@@ -1760,3 +1760,106 @@ body.bunny-flying .logo-bunny { visibility: hidden; }
 
 /* Tiny World demo video: no outline */
 .live-hero video { border: 0 !important; }
+
+/* Work 들어올 때 동그라미가 날아와 자리 잡는 동안(flying, popping)은 호버 안 됨 (대표 이미지가 중간에 안 뜨게) */
+#workLine.flying, #workLine.popping { pointer-events: none; }
+
+/* 어두운 테마(초록, 보라)에서는 상세 이미지 속 청록 글자가 안 읽혀서, 이미지 패널을 그 테마의 밝은 색으로 깔아 줌 */
+html[data-theme="butter"] .project-body { background: #F6ECB2; }
+html[data-theme="motto"] .project-body { background: #FBD3E4; }
+
+/* =========================================================
+   모바일 (760px 이하)
+   ========================================================= */
+@media (max-width: 760px) {
+  /* 아래 영역 칩: 한 줄로 두고, 넘치면 옆으로 밀어서 보기 */
+  .legend, #workFilters {
+    left: 0; right: 0; width: auto; transform: none;
+    justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain;
+    padding: 6px 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .legend::-webkit-scrollbar { display: none; }
+  .legend .chip { flex: none; }
+  /* 칩이 다 들어가면 가운데 정렬 */
+  .legend > .chip:first-child { margin-left: auto; }
+  .legend > .chip:last-child { margin-right: auto; }
+  #workFilters { bottom: calc(10px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--paper) 88%, transparent); }
+
+  /* Work: 동그라미를 두 칸 격자로 (이름끼리 겹치지 않게) */
+  .work-stage { padding: calc(var(--nav-h) + 4vh) 16px 120px; }
+  .work-line { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 12px; width: 100%; max-width: 400px; align-items: start; }
+  .work-dot, .work-dot:has(.nowrap) { width: auto; min-width: 0; }
+  .work-name, .work-dot:has(.nowrap) .work-name { width: auto; max-width: 100%; padding: 0 4px; }
+  .work-name .nowrap { white-space: normal; }
+  /* 터치에는 호버 미리보기가 없으니 자리도 차지하지 않게 */
+  .work-hover { display: none; }
+
+  /* 작업 상세 */
+  .project-body { width: calc(100vw - 32px); padding: 6vh 16px; gap: 64px; }
+  .project-info { gap: 14px 32px; }
+
+  /* Playground: 다가가면 모니터 대신 바탕화면이 화면을 꽉 채움 (세로 화면에 맞게) */
+  .pg-stage.full .pg-rig { position: fixed; inset: 0; width: 100vw; height: 100dvh; aspect-ratio: auto; transform: none !important; z-index: 60;
+    animation: pgFill .32s cubic-bezier(.2,.9,.25,1); }
+  .pg-stage.full .pg-monitor, .pg-stage.full .pg-stand, .pg-stage.full .pg-floor, .pg-stage.full .pg-glass { display: none; }
+  .pg-stage.full .pg-display, .pg-stage.full #desk { border-radius: 0; }
+  body:has(.pg-stage.full) .nav, body:has(.pg-stage.full) .home-badge, body:has(.pg-stage.full) .chip-corner { visibility: hidden; }
+  /* 손가락으로 누르기 좋게 독 아이콘을 키움 */
+  .pg-stage.full .dock { bottom: calc(10px + env(safe-area-inset-bottom)); gap: 4px; padding: 6px 8px; border-radius: 16px; max-width: calc(100vw - 24px); }
+  .pg-stage.full .dock img { width: 32px; height: 32px; }
+  .pg-stage.full .dock img:hover { transform: none; }
+  #desk .dwin-bar { height: 44px; }
+  #desk .dwin-bar .dwin-light { width: 16px; height: 16px; }
+  #desk .dwin-lights, #desk .dwin-bar .dwin-lights-pad { width: 76px; }
+  /* 창은 모서리를 끌 수 없으니 크기 조절 손잡이는 숨김 */
+  #desk .dwin-resize { display: none; }
+  .dwin-readme-win { width: auto; }
+}
+@keyframes pgFill { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+
+/* 바탕화면에서 나가기 버튼 (모바일 꽉 찬 화면에서만 보임) */
+.desk-exit { display: none; }
+@media (max-width: 760px) {
+  .pg-stage.full .desk-exit {
+    display: inline-flex; align-items: center; gap: 6px; position: absolute; z-index: 8500;
+    top: calc(12px + env(safe-area-inset-top)); right: 12px; height: 36px; padding: 0 14px 0 10px; border-radius: 999px;
+    background: rgba(255,248,252,.55); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    border: 1px solid rgba(255,255,255,.7); color: var(--desk-icon, var(--ink)); font: 500 13px/1 'DM Sans', 'Pretendard', sans-serif;
+    box-shadow: 0 6px 18px -6px rgba(60,20,70,.3);
+  }
+  .desk-exit svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+}
+
+/* 실험실 소개글: 맥 화면 안 read me.txt 창에서도 왼쪽 소개글과 같은 DM Sans로 */
+.dwin-readme .desk-intro, .dwin-sign { font-family: var(--pretendard); letter-spacing: 0; }
+.dwin-readme .desk-intro { font-size: 14px; }
+
+/* 좁은 휴대폰(400px 이하): 헤더 메뉴가 오른쪽 위 컬러 버튼과 겹치지 않게 간격을 줄임 */
+@media (max-width: 400px) {
+  .nav, body.on-home .nav, body:not(.on-home) .nav { gap: 14px; padding-left: 16px; }
+  .nav nav, body.on-home .nav nav, body:not(.on-home) .nav nav { gap: 10px; font-size: 13px; }
+}
+@media (max-width: 340px) {
+  .nav .logo { font-size: 14px; }
+}
+
+/* 실험실 소개 첫 줄(If it doesn't exist...)도 아래 문장과 같은 크기, 같은 DM Sans로 (13px라 글자 모양이 달라 보였음) */
+.pg-hint .desk-intro .lead, .dwin-readme .desk-intro .lead { font-family: var(--pretendard); font-size: 1em; line-height: 1.7; }
+
+/* About Contact 칸: 마우스를 줄지어 따라오는 토끼 무리 */
+.pack-zone { position: relative; }
+.pack-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.pack-zone > *:not(.pack-layer) { position: relative; z-index: 1; }
+.pack-bunny { position: absolute; left: 0; top: 0; width: 30px; height: 26px; will-change: transform; }
+.pack-bunny svg { width: 100%; height: 100%; overflow: visible; }
+.pack-bunny.left svg { transform: scaleX(-1); }
+.pack-bunny path { fill: currentColor; }
+.pack-bunny .bf { visibility: hidden; }
+.pack-bunny .bf-1 { visibility: visible; }
+.pack-bunny.running .bf { animation: bunnyFrame .66s step-end infinite; }
+.pack-bunny .bf-2 { animation-delay: .11s !important; }
+.pack-bunny .bf-3 { animation-delay: .22s !important; }
+.pack-bunny .bf-4 { animation-delay: .33s !important; }
+.pack-bunny .bf-5 { animation-delay: .44s !important; }
+.pack-bunny .bf-6 { animation-delay: .55s !important; }
+@media (hover: none) { .pack-layer { display: none; } }
