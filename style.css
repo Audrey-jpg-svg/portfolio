@@ -2231,3 +2231,11 @@ html[data-theme="mint"] #desk.desk-screen { background:
 /* 휴대폰 헤더: 처음 자리로 (520px 이하 24px, 400px 이하 16px). 본문 시작선과는 따로 */
 @media (max-width: 520px) { .nav, body.on-home .nav, body:not(.on-home) .nav { padding-left: 24px; } }
 @media (max-width: 400px) { .nav, body.on-home .nav, body:not(.on-home) .nav { padding-left: 16px; } }
+
+/* 안전장치: 실험실이 아닌 페이지에서는 실험실 상태와 상관없이 헤더, 컬러 버튼이 늘 보이게 (토끼는 JS가 실험실 상태를 풀어서 해결) */
+body:not([data-page="playground"]) .nav, body:not([data-page="playground"]) .chip-corner { visibility: visible; }
+
+/* 모바일, 터치 기기 피냐타: 막대기 보이게 (커서 대신 누른 자리로 옮겨 다님, 처음엔 피냐타 옆에 서 있음) */
+@media (hover: none), (pointer: coarse), (max-width: 760px) {
+  .intro .stick { display: block; width: 104px; }
+}

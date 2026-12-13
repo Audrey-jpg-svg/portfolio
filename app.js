@@ -227,6 +227,11 @@ function route() {
   Badge.free = false;
   if (target === 'playground' && typeof Desk !== 'undefined' && Desk.el) requestAnimationFrame(() => Desk.layout()); // 바탕화면 아이콘 자리 잡기
   if (target === 'playground' && typeof PG !== 'undefined' && PG.stage) PG.enter(); // 들어올 때마다 멀리서 시작
+  // 실험실을 떠나면 꽉 찬 화면(줌, 전체화면) 상태를 풀어 둠: 남아 있으면 다른 페이지에서 헤더가 숨겨짐 (피냐타 다시 하기 → 메인 등)
+  if (prevPage === 'playground' && target !== 'playground' && typeof PG !== 'undefined' && PG.stage) {
+    PG.cur = PG.target = 0; PG.render(); PG.stage.classList.remove('maxed');
+    document.body.classList.remove('pg-zoomed'); document.body.style.removeProperty('--pg-p');
+  }
   if (target === 'playground' && typeof Roamer !== 'undefined') requestAnimationFrame(() => Roamer.enter()); // 실험실 토끼는 들어올 때마다 오른쪽 위에서 시작
   setTimeout(() => Badge.settle(), 40); // 페이지가 바뀌면 토끼 제자리(홈은 문구 위)로, 색도 다시 고름
 }
@@ -1638,6 +1643,9 @@ const Intro = {
     $('#confetti').innerHTML = '';
     intro.hidden = false; intro.classList.remove('fade');
     $('#introHint').textContent = `피냐타를 ${CONFIG.hitsToBreak}번 쳐 보세요`;
+    // 터치 기기(커서 없음): 막대기를 처음부터 피냐타 오른쪽 아래에 세워 둠 (누르면 그 자리로 옮겨 휘두름)
+    if (matchMedia('(hover: none), (pointer: coarse)').matches || innerWidth <= 760) requestAnimationFrame(() => Intro.restStick());
+    else $('#stickCursor').classList.remove('live'); // 마우스: 움직이면 나타남
   },
   // 칠 때마다 피냐타에서 작은 부스러기 동그라미가 떨어짐 (많이 칠수록 조금 더 많이)
   crumbs(r, n) {
@@ -1658,6 +1666,15 @@ const Intro = {
       ], { duration: dur, delay, easing: 'cubic-bezier(.45,0,.9,.6)', fill: 'forwards' }); // 중력처럼 점점 빨라짐
       setTimeout(() => el.remove(), dur + delay + 50);
     }
+  },
+  // 터치 기기에서 막대기 쉬는 자리: 피냐타 오른쪽 아래, 손잡이가 아래로
+  restStick() {
+    const sc = $('#stickCursor'), pr = $('#pinata .pinata').getBoundingClientRect();
+    if (!pr.width) return;
+    const w = sc.offsetWidth, h = sc.offsetHeight;
+    sc.style.left = Math.min(innerWidth - w - 8, pr.right - w * 0.35) + 'px';
+    sc.style.top = (pr.bottom - h * 0.2) + 'px';
+    sc.classList.add('live');
   },
   hit() {
     const p = $('#pinata');
@@ -1794,7 +1811,15 @@ function boot() {
     stickCur.style.top = (e.clientY - h * 0.13) + 'px';
     stickCur.classList.add('live');
   });
-  $('#intro').addEventListener('pointerleave', () => stickCur.classList.remove('live'));
+  $('#intro').addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') stickCur.classList.remove('live'); });
+  // 터치: 누른 자리로 막대기 끝(술 달린 쪽)을 옮김. 피냐타를 누르면 hit()가 휘두름
+  $('#intro').addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') return;
+    const w = stickCur.offsetWidth, h = stickCur.offsetHeight;
+    stickCur.style.left = (e.clientX - w * 0.17) + 'px';
+    stickCur.style.top = (e.clientY - h * 0.13) + 'px';
+    stickCur.classList.add('live');
+  });
   $('#skipBtn').addEventListener('click', () => Intro.finish(false));
   // 이력서: 파일이 생기면 CV_URL에 경로를 넣으면 다운로드됨. 지금은 잠깐 Coming soon 표시
   const cv = $('#cvBtn');
