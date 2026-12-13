@@ -99,6 +99,7 @@ const Theme = {
     this.current = key;
     try { localStorage.setItem('colorTheme', key); } catch (e) {}
     if (typeof Badge !== 'undefined') Badge.tone(); // 컬러 모드가 바뀌는 순간 토끼 색도 같이 고름
+    if (typeof Roamer !== 'undefined') Roamer.tone();
   },
   // 컬러 칩 조각 순서대로 다음 모드로 (마지막 다음은 처음으로)
   shuffle() {
@@ -145,7 +146,6 @@ const WORKS = [
 const ARCHIVE = [
   { name: 'network map', file: 'network-map.html' },
   { name: 'halftone maker', file: 'halftone-maker.html' },
-  { name: 'retro desktop maker', file: 'retro-desktop-maker.html' },
 ];
 
 /* ---------- 공통 유틸 ---------- */
@@ -203,9 +203,7 @@ function route() {
   if (target === 'project' && currentPage !== 'project') cameFrom = currentPage;
   // 홈 -> Work: 떠다니던 동그라미 자리를 기억해 두었다가 Work 한 줄로 날아가 정렬되게
   const prevPage = currentPage;
-  if (prevPage === 'playground' && target !== 'playground' && typeof Badge !== 'undefined') { Badge.fromRoam = { ...Badge.off }; const bd0 = document.getElementById('homeBadge'); Badge.leaveRect = bd0 ? bd0.getBoundingClientRect() : null; } // 뛰던 자리에서 돌아가도록 (실험실 화면을 숨기기 전에 실제 자리를 재 둠)
-  if (prevPage === 'home' && target === 'playground' && typeof Badge !== 'undefined') Badge.dockNow(); // 메인에서 실험실로: 다른 페이지처럼 헤더 AUDREY 옆에서 커지며 뛰어나감
-  if ((prevPage === 'home' || prevPage === null) && target !== 'home' && target !== 'playground' && typeof Badge !== 'undefined') { Badge.snapUntil = performance.now() + (prevPage === null ? 1500 : 400); const bd = document.getElementById('homeBadge'); if (bd) { bd.getAnimations().forEach((a) => a.cancel()); bd.style.transition = 'none'; } } // 메인에서 헤더 있는 페이지로: 토끼는 헤더 자리에 그대로 (모션 없음). 새로고침해서 바로 헤더 있는 페이지로 열릴 때(prevPage null)도 똑같이: 커졌다 줄어드는 모션 없음
+  if ((prevPage === 'home' || prevPage === null) && target !== 'home' && typeof Badge !== 'undefined') { Badge.snapUntil = performance.now() + (prevPage === null ? 1500 : 400); const bd = document.getElementById('homeBadge'); if (bd) { bd.getAnimations().forEach((a) => a.cancel()); bd.style.transition = 'none'; } } // 메인에서 헤더 있는 페이지로: 토끼는 헤더 자리에 그대로 (모션 없음). 새로고침해서 바로 헤더 있는 페이지로 열릴 때(prevPage null)도 똑같이: 커졌다 줄어드는 모션 없음
   const flyFrom = currentPage === 'home' && target === 'work' && !param && Home.running
     ? Home.bubbles.map((b) => ({ id: b.w.id, r: b.el.getBoundingClientRect() })) : null;
   currentPage = target;
@@ -229,16 +227,7 @@ function route() {
   Badge.free = false;
   if (target === 'playground' && typeof Desk !== 'undefined' && Desk.el) requestAnimationFrame(() => Desk.layout()); // 바탕화면 아이콘 자리 잡기
   if (target === 'playground' && typeof PG !== 'undefined' && PG.stage) PG.enter(); // 들어올 때마다 멀리서 시작
-  // Playground에서는 토끼를 아이맥과 같은 무대에 넣어 둠: 모니터로 다가가면 토끼가 모니터 뒤에 가려짐
-  { const bd = document.getElementById('homeBadge'), stg = document.getElementById('pgStage');
-    if (bd && stg) { const want = target === 'playground' ? stg : document.body;
-      if (bd.parentElement !== want) {
-        // 실험실 무대(확대, 축소됨)에서 나올 때: 화면에 실제로 보이던 자리에서 출발하도록 무대 좌표를 화면 좌표로 바꿔 둠
-        const r0 = want === document.body && Badge.fromRoam ? Badge.leaveRect : null; Badge.leaveRect = null;
-        Badge.roamRect = r0 && r0.width ? r0 : null; // 메인으로 갈 때 헤더까지 날아갈 출발 자리
-        want.appendChild(bd);
-        if (r0 && r0.width) { const r1 = bd.getBoundingClientRect(); Badge.fromRoam = { x: Badge.fromRoam.x + (r0.left + r0.width / 2) - (r1.left + r1.width / 2), y: Badge.fromRoam.y + (r0.top + r0.height / 2) - (r1.top + r1.height / 2) }; Badge.place(Badge.fromRoam.x, Badge.fromRoam.y); Badge.off = { ...Badge.fromRoam }; }
-      } } }
+  if (target === 'playground' && typeof Roamer !== 'undefined') requestAnimationFrame(() => Roamer.enter()); // 실험실 토끼는 들어올 때마다 오른쪽 위에서 시작
   setTimeout(() => Badge.settle(), 40); // 페이지가 바뀌면 토끼 제자리(홈은 문구 위)로, 색도 다시 고름
 }
 window.addEventListener('hashchange', route);
@@ -593,12 +582,37 @@ const Work = {
         $('#workHover').classList.add('on'); line.classList.add('hovering'); a.classList.add('hot');
       };
       const hide = () => { $('#workCaption').innerHTML = ''; $('#workHover').classList.remove('on'); line.classList.remove('hovering'); a.classList.remove('hot'); };
-      a.addEventListener('mouseenter', show); a.addEventListener('mouseleave', hide);
-      a.addEventListener('focus', show); a.addEventListener('blur', hide);
+      // 넓은 화면: 마우스를 올리면 미리보기, 떼면 숨김
+      a.addEventListener('mouseenter', () => { if (!this.tapMode()) show(); }); a.addEventListener('mouseleave', () => { if (!this.tapMode()) hide(); });
+      a.addEventListener('focus', () => { if (!this.tapMode()) show(); }); a.addEventListener('blur', () => { if (!this.tapMode()) hide(); });
+      // 모바일(좁은 화면, 터치): 처음 누르면 호버 상태(미리보기)만, 같은 동그라미를 한 번 더 누르면 상세로
+      a.addEventListener('click', (e) => {
+        if (!this.tapMode() || this.armed === w.id) return; // 두 번째 누름 → 링크대로 상세로
+        e.preventDefault();
+        if (this.armed) document.querySelector(`#workLine .work-dot[data-work="${this.armed}"]`)?.classList.remove('hot');
+        this.armed = w.id; show();
+        document.body.classList.add('work-peek');
+      });
+      a.hide = hide;
       line.appendChild(a);
     });
     this.size();
     window.addEventListener('resize', () => this.size());
+    // 모바일 미리보기: 대표 이미지(미리보기 칸)를 누르면 그 작업 상세로, 빈 곳을 누르면 닫힘
+    $('#workHover').addEventListener('click', () => { if (this.armed) location.hash = '#project/' + this.armed; });
+    document.addEventListener('click', (e) => {
+      if (!this.armed || e.target.closest('#workLine .work-dot, #workHover')) return;
+      this.disarm();
+    });
+    addEventListener('hashchange', () => this.disarm());
+  },
+  // 탭 모드: 좁은 화면이거나 마우스 호버가 없는 기기
+  tapMode() { return innerWidth <= 760 || matchMedia('(hover: none)').matches; },
+  disarm() {
+    if (!this.armed) return;
+    const a = document.querySelector(`#workLine .work-dot[data-work="${this.armed}"]`);
+    this.armed = null; document.body.classList.remove('work-peek');
+    if (a && a.hide) a.hide();
   },
   // 동그라미 크기: 한 줄에 다 들어가게 화면 폭에 맞춤 (주요 작업은 크게, 나머지는 작게)
   size() {
@@ -609,7 +623,8 @@ const Work = {
     const units = shown.reduce((n, w) => n + (w.tier === 'main' ? 1 : 0.68), 0) || 1;
     const extra = (shown.some((w) => w.id === 'sweeten') ? 20 : 0) + (shown.some((w) => w.id === 'jongno') ? 40 : 0); // 줄바꿈 안 하는 긴 이름 줄이 차지하는 여분 폭
     const avail = (mobile ? vw - 48 : vw * 0.88) - gap * (shown.length - 1) - extra;
-    const base = Math.max(44, Math.min(150, mobile ? 96 : avail / units));
+    // 모바일: 두 줄(위 4개, 아래 3개). 한 칸 폭의 82%쯤이 큰 동그라미 (최대 84px)
+    const base = Math.max(44, Math.min(150, mobile ? Math.min(84, ((vw - 32 - 3 * 4) / 4) * 0.82) : avail / units));
     $('#workLine').style.setProperty('--gap', gap + 'px');
     $('#workLine').style.setProperty('--max', Math.round(shown.some((w) => w.tier === 'main') ? base : base * 0.68) + 'px');
     document.querySelectorAll('#workLine .work-dot').forEach((a) => {
@@ -782,13 +797,13 @@ const Badge = {
       y: Math.max(navB + 8 - r.top, Math.min(y, vh - M - S - r.top)),
     };
   },
-  roaming() { return document.body.dataset.page === 'playground'; },
+  roaming() { return false; }, // 헤더 토끼는 어느 페이지에서도 돌아다니지 않음 (실험실에서 뛰는 토끼는 Roamer가 따로)
   // 토끼의 제자리 (원래 우상단 기준 이동량). 홈에서는 'drop something interesting here' 문구 위에 앉음
   anchor() {
     const b = document.getElementById('homeBadge');
     const page = document.body.dataset.page;
-    // 홈(문구 위), Playground(돌아다님) 말고는 헤더 이름 앞 자리에 로고처럼 앉음
-    const dock = page !== 'home' && !this.roaming();
+    // 홈(문구 위) 말고는 헤더 이름 앞 자리에 로고처럼 앉음 (Playground 포함)
+    const dock = page !== 'home';
     if (!dock) this.dockArrived = false;
     document.body.classList.toggle('bunny-docked', dock);
     b.classList.toggle('docked', dock);
@@ -815,87 +830,16 @@ const Badge = {
   settle(animate = true) {
     if (this.roaming() || this.held) return;
     const b = document.getElementById('homeBadge');
-    // Playground에서 돌아올 땐 크기가 날아오는 동안(0.5초) 다 작아지도록, 크기 바뀌기 전에 빠른 전환으로
-    if (this.fromRoam) b.style.transition = 'width .5s cubic-bezier(.4,0,.2,1), height .5s cubic-bezier(.4,0,.2,1)';
     this.off = this.anchor();
     b.classList.remove('running', 'left');
     if (b.classList.contains('docked')) {
-      if (!this.fromRoam) b.style.transition = performance.now() < (this.snapUntil || 0) ? 'none' : BUNNY_SIZE_T;
+      b.style.transition = performance.now() < (this.snapUntil || 0) ? 'none' : BUNNY_SIZE_T;
       this.place(this.off.x, this.off.y); setTimeout(() => this.tone(), 30);
-      // Playground에서 뛰어다니다 왔으면: 뛰던 자리에서 헤더 이름 앞으로 쏘옥 날아와 살짝 지나쳤다 쫀득하게 앉음
-      const f = this.fromRoam; this.fromRoam = null;
-      if (f) { this.dockArrived = true; this.flyBack(b, f, this.off); } // 날아오는 동안 먼저 다 작아지고, 도착해서 탱글로 마무리
       return;
     } // 헤더 자리는 항상 바로
-    // Playground에서 뛰다가 메인으로: 뛰던 자리에서 문구 위로 이어서 쏘옥 (순간이동하지 않게)
-    const f = this.fromRoam; this.fromRoam = null;
-    b.style.transition = animate && !f ? 'transform .5s cubic-bezier(.3,1.3,.5,1), ' + BUNNY_SIZE_T : BUNNY_SIZE_T;
+    b.style.transition = animate ? 'transform .5s cubic-bezier(.3,1.3,.5,1), ' + BUNNY_SIZE_T : BUNNY_SIZE_T;
     this.place(this.off.x, this.off.y);
-    if (f) { this.tx = 0; if (this.roamRect) this.flyHome(b, this.roamRect); this.roamRect = null; } // 메인으로: 뛰던 자리에서 헤더 AUDREY 옆으로 쏘옥 날아가 탱글, 문구 위 토끼는 그 뒤에 살짝 나타남
     setTimeout(() => this.tone(), animate ? 520 : 30);
-  },
-  // 지금 자리와 상관없이 헤더 AUDREY 옆 자리(34px)에 바로 앉힘 (모션 없음). 메인에서 실험실로 갈 때 출발 자리로 씀
-  dockNow() {
-    const b = document.getElementById('homeBadge'), slotEl = $('#logoSlot'), logo = $('.nav .logo');
-    if (!b || !slotEl || !logo) return;
-    b.getAnimations().forEach((a) => a.cancel());
-    b.style.transition = 'none';
-    b.classList.remove('big', 'running', 'left'); b.classList.add('docked'); document.body.classList.add('bunny-docked');
-    b.style.setProperty('--bunny', getComputedStyle(logo).color); b.style.setProperty('--bunny2', getComputedStyle(logo).color);
-    b.style.transform = ''; const r = b.getBoundingClientRect();
-    const s = slotEl.getBoundingClientRect(), lr = logo.getBoundingClientRect(), D = 34;
-    this.off = { x: s.left + s.width / 2 - (r.right - D / 2), y: lr.top + lr.height / 2 - (D * 0.1 + 2) - (r.top + D / 2) };
-    this.place(this.off.x, this.off.y);
-    void b.offsetWidth; // 이 자리, 이 크기에서 시작한 다음 커지게
-  },
-  // 메인으로 돌아갈 때: 뛰던 토끼(복제본)가 헤더 AUDREY 옆 자리로 날아가며 작아지고 탱글로 앉음. 도착하면 헤더 토끼로 바뀜
-  flyHome(b, r0) {
-    const slotEl = $('#logoSlot');
-    if (!slotEl || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const s = slotEl.getBoundingClientRect();
-    const tx = s.left + s.width / 2, ty = s.top + s.height / 2 - 5.4; // 헤더 토끼(.logo-bunny)와 같은 자리
-    const c = b.cloneNode(true); c.removeAttribute('id'); c.classList.remove('docked', 'big', 'left', 'frozen'); c.classList.add('running', 'bunny-flyer');
-    Object.assign(c.style, { position: 'fixed', left: r0.left + 'px', top: r0.top + 'px', right: 'auto', bottom: 'auto', width: r0.width + 'px', height: r0.height + 'px', margin: '0', transform: 'none', transition: 'none', zIndex: 200, pointerEvents: 'none' });
-    document.body.appendChild(c);
-    document.body.classList.add('bunny-flying'); b.style.visibility = 'hidden';
-    const dx = tx - (r0.left + r0.width / 2), dy = ty - (r0.top + r0.height / 2), d = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx);
-    const k = 34 / r0.width, frames = [], N = 48, T = .64;
-    let prev = 0;
-    for (let i = 0; i <= N; i++) {
-      const u = i / N, v = u < T ? 0 : (u - T) / (1 - T);
-      const pos = u < T ? (u / T) ** 2 * (3 - 2 * (u / T)) : 1;
-      const sc = u < T ? 1 + (k - 1) * Math.min(1, (u / T) * 1.15) : k; // 날아가는 동안 먼저 다 작아짐
-      const damp = Math.exp(-5 * v), off = u < T ? 0 : damp * Math.sin(v * Math.PI * 4) * Math.min(8, d * .05);
-      const vel = (pos - prev) * N; prev = pos;
-      const st = u < T ? Math.min(.12, vel * .04) : damp * Math.cos(v * Math.PI * 4) * .1;
-      const x = dx * pos + Math.cos(ang) * off, y = dy * pos + Math.sin(ang) * off;
-      frames.push({ transform: `translate(${x}px, ${y}px) rotate(${ang}rad) scale(${sc * (1 + st)}, ${sc * (1 - st * .8)}) rotate(${-ang}rad)` });
-    }
-    const done = () => {
-      c.remove(); document.body.classList.remove('bunny-flying'); b.style.visibility = '';
-      if (document.body.dataset.page === 'home') b.animate([{ opacity: 0, scale: .6 }, { opacity: 1, scale: 1 }], { duration: 420, easing: 'cubic-bezier(.3,1.5,.5,1)' });
-    };
-    const an = c.animate(frames, { duration: 850, easing: 'linear', fill: 'forwards' });
-    an.onfinish = done; an.oncancel = done;
-    setTimeout(() => { if (c.isConnected) done(); }, 1600); // 혹시 애니메이션이 멈춰도 정리
-  },
-  // 뛰던 자리(f)에서 새 자리(t)로 쏘옥 날아와, 살짝 지나쳤다 쫀득하게 앉음 (크기는 CSS가 따로 스르륵 바꿈)
-  flyBack(b, f, t) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    // 탱글: 스프링처럼 목표를 지나쳤다 돌아오기를 몇 번 반복하며 잦아듦, 움직임 방향으로 늘어났다 눌림
-    const dx = t.x - f.x, dy = t.y - f.y, d = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx);
-    const frames = [], N = 48, T = .64; // 앞 64%: 날아감, 뒤 36%: 짧고 빠르게 탱글
-    let prev = 0;
-    for (let k = 0; k <= N; k++) {
-      const u = k / N, v = u < T ? 0 : (u - T) / (1 - T);
-      const pos = u < T ? (u / T) ** 2 * (3 - 2 * (u / T)) : 1;
-      const damp = Math.exp(-5 * v), off = u < T ? 0 : damp * Math.sin(v * Math.PI * 4) * Math.min(8, d * .05); // 작게 지나쳤다 돌아옴
-      const vel = (pos - prev) * N; prev = pos;
-      const st = u < T ? Math.min(.12, vel * .04) : damp * Math.cos(v * Math.PI * 4) * .1;
-      const x = f.x + dx * pos + Math.cos(ang) * off, y = f.y + dy * pos + Math.sin(ang) * off;
-      frames.push({ transform: `translate(${x}px, ${y}px) rotate(${ang}rad) scale(${1 + st}, ${1 - st * .8}) rotate(${-ang}rad)` });
-    }
-    b.animate(frames, { duration: 850, easing: 'linear' });
   },
 
   drag() {
@@ -947,47 +891,12 @@ const Badge = {
     window.addEventListener('resize', () => { if (!this.free) this.settle(false); });
     this.roam();
   },
-  // Playground에서는 화면 곳곳을 깡총깡총 돌아다님 (다른 페이지로 가면 제자리로 쏙)
+  // 매 프레임: 홈에서는 문구 위에서 놀고, 다른 페이지에서는 헤더 자리를 따라감
   roam() {
-    const b = document.getElementById('homeBadge');
-    let target = null, last = performance.now(), was = false;
-    this.rest = 0;
+    let last = performance.now();
     const step = (now) => {
       const dt = Math.min(50, now - last); last = now;
-      const on = this.roaming();
-      if (!on && was) { target = null; this.settle(); } // Playground를 떠나면 제자리로 (뛰던 자리는 route에서 바로 기억해 둠)
-      if (on && b.classList.contains('docked')) { b.style.transition = BUNNY_SIZE_T; b.classList.remove('docked'); document.body.classList.remove('bunny-docked'); this.dockArrived = false; } // Playground에선 원래 크기로 (부드럽게 커짐)
-      was = on;
-      if (on && !this.held && !this.hover && now > this.rest) {
-        if (!target) {
-          // 뽈뽈: 몇 걸음씩 (200~330px, 깡총 5~8번), 좌우나 사선으로만. 막히면 방향을 틀어 다시 뽑음
-          for (let k = 0; k < 20; k++) {
-            const dist = 200 + Math.random() * 130; // 깡총 5~8번 (한 번 0.5초에 약 40px)
-            const side = Math.random() < (this.lastDir || 0) * -.3 + .5 ? 1 : -1; // 방금 간 쪽 반대로 조금 더 자주
-            const ang = (Math.random() - .5) * 1.4; // 수평 ±40도 안쪽
-            const want = { x: this.off.x + side * Math.cos(ang) * dist, y: this.off.y + Math.sin(ang) * dist };
-            target = this.clamp(want.x, want.y);
-            const tx = Math.abs(target.x - this.off.x), ty = Math.abs(target.y - this.off.y);
-            if (tx > 160 && ty <= tx * 1.1) { this.lastDir = Math.sign(target.x - this.off.x); break; }
-          }
-          const tx = target.x - this.off.x, ty = target.y - this.off.y;
-          if (Math.abs(ty) > Math.abs(tx) * 1.1) target = { x: target.x, y: this.off.y + Math.sign(ty) * Math.abs(tx) * 1.1 };
-          b.style.transition = BUNNY_SIZE_T;
-        }
-        const dx = target.x - this.off.x, dy = target.y - this.off.y, d = Math.hypot(dx, dy);
-        const v = 0.08 * dt; // 1초에 80px
-        b.classList.add('running'); b.classList.toggle('left', dx < 0);
-        if (d <= v) {
-          this.off = target; target = null;
-          b.classList.remove('running');
-          this.rest = now + 350 + Math.random() * 900; // 도착하면 잠깐만 앉아 쉼
-        } else {
-          this.off = { x: this.off.x + dx / d * v, y: this.off.y + dy / d * v };
-        }
-        this.place(this.off.x, this.off.y);
-        this.toneSoon();
-      }
-      if (!on) this.playOnText(now, dt);
+      this.playOnText(now, dt);
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -1136,6 +1045,19 @@ const Project = {
     const title = $('#projectTitle');
     title.innerHTML = `<span class="pt-dot"></span><span class="pt-name"></span>${m.year ? `<span class="pt-year">${m.year}</span>` : ''}`;
     title.querySelector('.pt-name').textContent = w.title;
+    // 모바일에서만 줄을 바꿀 자리 (sweeten: 'JELLY-O!' 다음). 넓은 화면에서는 CSS가 숨김
+    if (w.id === 'sweeten') title.querySelector('.pt-name').innerHTML = w.title.replace('JELLY-O! ', 'JELLY-O!<br class="pt-br"> ');
+    // 연도가 혼자 다음 줄로 떨어지지 않게: 제목 마지막 단어와 연도를 한 덩어리로 묶음
+    const yr = title.querySelector('.pt-year'), nm = title.querySelector('.pt-name');
+    if (yr) {
+      const last = [...nm.childNodes].reverse().find((n) => n.nodeType === 3 && n.textContent.trim());
+      if (last) {
+        const t = last.textContent, i = t.trimEnd().lastIndexOf(' ') + 1;
+        const tail = document.createElement('span'); tail.className = 'pt-tail';
+        tail.textContent = t.slice(i); last.textContent = t.slice(0, i);
+        last.after(tail); tail.appendChild(yr);
+      }
+    }
     const dot = makeCircle(w, 26); dot.style.position = 'static'; dot.style.cursor = 'default';
     title.querySelector('.pt-dot').appendChild(dot);
     // 사실 정보는 설명 아래 표로: Team / Field / Role
@@ -1262,9 +1184,26 @@ const Desk = {
     const W0 = this.el.clientWidth, H0 = this.el.clientHeight;
     if (!W0) return;
     const G = 28, minGap = 44, boxW = 92;
+    // 모바일, 줌 전(작은 화면 속 바탕화면): 아이콘을 작게 줄여 배치
+    // 세로(아이폰): 한 줄에 3개, 다이내믹 아일랜드 아래부터 / 가로: 두 줄
+    const full = this.el.closest('.pg-stage.full');
+    const mini = W0 < 600 && !full;
+    this.el.classList.toggle('mini', mini);
+    if (mini) {
+      const tall = H0 > W0, s = tall ? .8 : .6; // 아이폰(세로)은 아이콘을 더 크게
+      this.el.style.setProperty('--mini-s', s);
+      const iconH = Math.max(...DESK_APPS.map((a) => a.btn.offsetHeight || 80)) * s;
+      const cols = tall ? 3 : Math.ceil(DESK_APPS.length / 2), cell = (W0 - 12) / cols, top0 = tall ? W0 * .22 : 10;
+      const rowGap = tall ? 26 : 10; // 아이폰: 줄 사이를 넉넉히
+      DESK_APPS.forEach((app, i) => {
+        app.btn.style.left = Math.round(6 + (i % cols) * cell + (cell - app.btn.offsetWidth * s) / 2) + 'px';
+        app.btn.style.top = Math.round(top0 + Math.floor(i / cols) * (iconH + rowGap)) + 'px';
+      });
+      return;
+    }
     if (W0 < 600 && H0 > W0) {
       // 모바일(세로 화면): 휴대폰 홈 화면처럼 왼쪽 위부터 가로로 채우는 격자 (위는 Back 버튼 자리를 비움)
-      const cols = Math.max(2, Math.min(4, Math.floor((W0 - 16) / boxW)));
+      const cols = 3; // 아이폰처럼 3개, 2개 (꽉 찬 화면에서도 줌 전과 같은 배치)
       const cell = (W0 - 16) / cols, rowH = Math.max(...DESK_APPS.map((a) => a.btn.offsetHeight || 80)) + 22;
       DESK_APPS.forEach((app, i) => {
         if (app.moved) return this.clampIcon(app);
@@ -1505,6 +1444,8 @@ const PG = {
     st.addEventListener('touchstart', (e) => { y0 = (this.p > 0.9 && e.target.closest('#desk')) ? null : e.touches[0].clientY; }, { passive: true });
     st.addEventListener('touchmove', (e) => { if (y0 == null) return; const y = e.touches[0].clientY; this.set(this.target + (y0 - y) * 0.004); y0 = y; this.settleSoon(); }, { passive: true });
     window.addEventListener('pointermove', (e) => { this.tx = (e.clientX / innerWidth - .5) * 2; this.ty = (e.clientY / innerHeight - .5) * 2; });
+    window.addEventListener('resize', () => { clearTimeout(this.hintT); this.hintT = setTimeout(() => this.alignHint(), 60); });
+    if (document.fonts) document.fonts.ready.then(() => this.alignHint());
     // 멀리 있을 땐 어디를 눌러도 다가가고(기울어진 모니터 위 클릭이 사파리에서 안 잡히는 경우 대비),
     // 꽉 찬 상태에서 화면 바깥(베젤, 배경)을 누르면 멀어짐
     st.addEventListener('click', (e) => {
@@ -1545,7 +1486,30 @@ const PG = {
       ], { duration: 900, iterations: 3, easing: 'ease-out' });
     }, 700);
   },
-  enter() { this.tapHint(); this.cur = this.target = 0; this.render(); if (!this.running) { this.running = true; this.frame(); } },
+  enter() { this.tapHint(); this.cur = this.target = 0; this.render(); if (!this.running) { this.running = true; this.frame(); } requestAnimationFrame(() => this.alignHint()); },
+  // 가로(넓은) 화면: 'Experiments' 소개글 윗선을 맥(모니터 테두리) 윗선에 맞춤. 맥 크기, 자리는 화면 크기에 따라 바뀌므로 잴 때마다 다시
+  alignHint() {
+    const hint = this.stage && this.stage.querySelector('.pg-hint'), mon = this.rig && this.rig.querySelector('.pg-monitor');
+    if (!hint || !mon) return;
+    if (innerWidth < 900) { hint.style.top = ''; return; } // 좁은 화면은 CSS 배치 그대로
+    if (!this.active()) return;
+    // 멀리서 볼 때(줌 전, --p 0)의 맥 자리로, 기울기(마우스 따라 살짝)는 빼고 잼. 다 재면 원래대로
+    const rx = this.rig.style.getPropertyValue('--rx'), ry = this.rig.style.getPropertyValue('--ry'), p0 = this.stage.style.getPropertyValue('--p');
+    this.rig.style.setProperty('--rx', '0deg'); this.rig.style.setProperty('--ry', '0deg'); this.stage.style.setProperty('--p', '0');
+    // 맥 크기: 오른쪽 여백 = 소개글 왼쪽 여백(About 글과 같은 시작선). 맥 왼쪽 끝은 그대로 두고 크기만 맞춤
+    this.rig.style.removeProperty('--s0'); this.rig.style.removeProperty('--dx0');
+    const tag = hint.querySelector('.item-tag') || hint, m = tag.getBoundingClientRect().left;
+    const r0 = mon.getBoundingClientRect(), S0 = .58, W = document.documentElement.clientWidth;
+    const want = W - m - r0.left;
+    if (want > 100 && r0.width) {
+      const k = want / r0.width;
+      this.rig.style.setProperty('--s0', (S0 * k).toFixed(4));
+      this.rig.style.setProperty('--dx0', ((r0.left + want / 2) - (r0.left + r0.width / 2)).toFixed(1) + 'px'); // 크기는 가운데 기준으로 바뀌므로 가운데를 옮겨 왼쪽 끝을 지킴
+    }
+    const top = mon.getBoundingClientRect().top - this.stage.getBoundingClientRect().top;
+    this.rig.style.setProperty('--rx', rx); this.rig.style.setProperty('--ry', ry); this.stage.style.setProperty('--p', p0);
+    hint.style.top = Math.round(top) + 'px';
+  },
   frame() {
     if (!this.active()) { this.running = false; return; }
     this.cur = this.lerp(this.cur, this.target, .09);
@@ -1567,6 +1531,93 @@ const PG = {
     document.body.style.setProperty('--pg-p', this.p.toFixed(4)); // 다가갈수록 위쪽 헤더가 사라짐
     document.body.classList.toggle('pg-zoomed', this.p > 0.6);
     // 배경은 어둡게 하지 않음: 사이트 배경색 그대로 두고, 모니터 바깥만 블러 (CSS .pg-bg)
+  },
+};
+
+/* ---------- 4-2. PLAYGROUND: 실험실에서만 뛰어다니는 토끼 ---------- */
+// 헤더 토끼와는 다른 토끼. 실험실 무대(#pgStage) 안에서만 살고, 다른 페이지로 따라가거나 날아가지 않음.
+// 모니터에 다가가면 모니터 뒤로 가려짐. 마우스를 대면 얼음, 끌어서 옮길 수 있고, 누르면 토끼 다운로드 창
+const Roamer = {
+  x: 0, y: 0, target: null, rest: 0, held: false, hover: false,
+  init() {
+    const stage = $('#pgStage'), src = document.querySelector('#homeBadge .bunny-jump:not(.bunny-top)');
+    if (!stage || !src) return;
+    const el = document.createElement('button');
+    el.type = 'button'; el.className = 'bunny-badge pg-roamer'; el.setAttribute('aria-label', 'Desktop bunny download');
+    const svg = src.cloneNode(true); el.appendChild(svg);
+    stage.appendChild(el);
+    this.el = el; this.stage = stage;
+    this.drag();
+    let last = performance.now();
+    const step = (now) => { const dt = Math.min(50, now - last); last = now; this.tick(now, dt); requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  },
+  active() { return document.body.dataset.page === 'playground'; },
+  // 뛰는 범위: 무대 안, 헤더 아래부터 가장자리에 잘리지 않게
+  bounds() {
+    const W = this.stage.clientWidth, H = this.stage.clientHeight, w = this.el.offsetWidth || 62, h = this.el.offsetHeight || 54, M = 14;
+    const navB = (($('.nav') && $('.nav').getBoundingClientRect().bottom) || 56) - this.stage.getBoundingClientRect().top;
+    return { x0: M, x1: Math.max(M, W - M - w), y0: Math.max(M, navB + 8), y1: Math.max(navB + 8, H - M - h) };
+  },
+  clamp(x, y) { const b = this.bounds(); return { x: Math.max(b.x0, Math.min(b.x1, x)), y: Math.max(b.y0, Math.min(b.y1, y)) }; },
+  place() { this.el.style.transform = `translate(${this.x}px, ${this.y}px)`; },
+  // 들어올 때마다 오른쪽 위 근처에서 시작
+  enter() {
+    if (!this.el) return;
+    const b = this.bounds();
+    this.x = b.x1; this.y = b.y0; this.target = null; this.rest = performance.now() + 600;
+    this.place(); this.tone();
+  },
+  tick(now, dt) {
+    if (!this.el || !this.active()) return;
+    if (!this.started) { this.started = true; this.enter(); }
+    if (this.held || this.hover || now < this.rest) return;
+    if (!this.target) {
+      // 뽈뽈: 몇 걸음씩 (200~330px), 좌우나 사선으로만. 너무 짧게 막히면 다시 뽑음
+      for (let k = 0; k < 20; k++) {
+        const dist = 200 + Math.random() * 130, side = Math.random() < (this.lastDir || 0) * -.3 + .5 ? 1 : -1, ang = (Math.random() - .5) * 1.4;
+        this.target = this.clamp(this.x + side * Math.cos(ang) * dist, this.y + Math.sin(ang) * dist);
+        const tx = Math.abs(this.target.x - this.x), ty = Math.abs(this.target.y - this.y);
+        if (tx > 120 && ty <= tx * 1.1) { this.lastDir = Math.sign(this.target.x - this.x); break; }
+      }
+    }
+    const dx = this.target.x - this.x, dy = this.target.y - this.y, d = Math.hypot(dx, dy), v = 0.08 * dt; // 1초에 80px
+    this.el.classList.add('running'); this.el.classList.toggle('left', dx < 0);
+    if (d <= v) { this.x = this.target.x; this.y = this.target.y; this.target = null; this.el.classList.remove('running'); this.rest = now + 350 + Math.random() * 900; }
+    else { this.x += dx / d * v; this.y += dy / d * v; }
+    this.place();
+  },
+  // 색: 사이트 바탕색과 가장 잘 구분되는 컬러 모드 색
+  tone() {
+    if (!this.el) return;
+    const cs = getComputedStyle(document.documentElement);
+    const hex = (h) => { h = h.trim().replace('#', ''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+    const bg = lum(hex(cs.getPropertyValue('--paper')));
+    let best = null, bestC = 0;
+    for (const v of ['--ink', '--stone', '--point']) {
+      const val = cs.getPropertyValue(v).trim(); if (!/^#[0-9a-f]{6}$/i.test(val)) continue;
+      const l = lum(hex(val)), c = (Math.max(l, bg) + .05) / (Math.min(l, bg) + .05);
+      if (c > bestC) { bestC = c; best = val; }
+    }
+    if (best) this.el.style.setProperty('--bunny', best);
+  },
+  drag() {
+    const el = this.el; let st = null, moved = false;
+    el.addEventListener('pointerdown', (e) => { st = { x: e.clientX, y: e.clientY, ox: this.x, oy: this.y }; moved = false; el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointermove', (e) => {
+      if (!st) return;
+      const dx = e.clientX - st.x, dy = e.clientY - st.y;
+      if (!moved && Math.hypot(dx, dy) < 5) return;
+      moved = true; this.held = true; this.target = null; el.classList.add('dragging', 'running');
+      const c = this.clamp(st.ox + dx, st.oy + dy); this.x = c.x; this.y = c.y; this.place();
+    });
+    const end = () => { if (!st) return; st = null; this.held = false; el.classList.remove('dragging', 'running'); if (moved) this.rest = performance.now() + 1500; };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { this.hover = true; el.classList.add('frozen'); } });
+    el.addEventListener('pointerleave', () => { this.hover = false; el.classList.remove('frozen'); });
+    // 누르면 토끼 다운로드 창 (끌고 놓은 건 클릭으로 안 셈). 무대 클릭(모니터로 다가가기)으로 번지지 않게
+    el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (moved) { moved = false; return; } Badge.openWin(); });
   },
 };
 
@@ -1695,6 +1746,7 @@ function boot() {
   Badge.init();
   Desk.init();
   PG.init();
+  Roamer.init();
   // 실험 창 열기/닫기 (닫으면 실행도 멈추게 비움)
   const modal = $('#expModal'), expFrame = $('#expFrame');
   window.openExp = openExp;
@@ -1851,17 +1903,19 @@ const Paws = {
     // 도안은 위쪽이 앞(앞발). 가는 방향으로 돌림
     const ox = Math.cos(ang + Math.PI / 2) * side, oy = Math.sin(ang + Math.PI / 2) * side;
     el.style.transform = `translate(${x + ox}px, ${y + oy}px) translate(-50%, -50%) rotate(${ang + Math.PI / 2}rad)`;
-    el.style.color = this.colorAt(x);
+    el.style.color = this.colorAt(x, y);
     this.layer.appendChild(el);
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 980); }, this.LIFE); // 2.52초 뒤 흐려지기 시작, 0.98초에 걸쳐 사라짐 (총 3.5초)
     while (this.layer.children.length > this.MAX * 4) this.layer.firstChild.remove();
   },
   // 찍히는 쪽 바탕과 대비되게: 왼쪽 판이면 오른쪽 판 색, 오른쪽 판이면 왼쪽 판 색
-  colorAt(x) {
+  colorAt(x, y) {
     const L = $('#page-about .split-left'), R = L && L.nextElementSibling;
     if (!L || !R) return '';
     const bg = (el) => { let c = getComputedStyle(el).backgroundColor; return c && c !== 'rgba(0, 0, 0, 0)' ? c : getComputedStyle(document.body).backgroundColor; };
-    const left = x < L.getBoundingClientRect().right;
+    // 발자국이 찍히는 칸: 가로, 세로 둘 다 보고 판단 (모바일은 칸이 위아래로 쌓임)
+    const lr = L.getBoundingClientRect();
+    const left = x >= lr.left && x < lr.right && y >= lr.top && y < lr.bottom;
     const here = bg(left ? L : R), other = bg(left ? R : L);
     // 반대쪽 판 색이 이 바탕에서 잘 안 보이면(예: 민트 바탕에 크림) 글자색(민트 모드는 브라운)으로
     const lum = (c) => { const v = (c.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map((n) => { n /= 255; return n <= .03928 ? n / 12.92 : Math.pow((n + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
@@ -1924,12 +1978,15 @@ var Pack = {
   tick() {
     if (!this.mouse) { this.buns.forEach((b) => this.setRun(b, false)); return; }
     // 대장 = 마우스. 첫 토끼는 마우스 뒤에, 다음 토끼는 앞 토끼 뒤에 GAP만큼 떨어져 줄지어 따라감
-    let lead = { x: this.mouse.x, y: this.mouse.y + this.SIZE * .35 };
+    // 헤더 밑으로는 못 들어감: 토끼 윗면이 헤더 아래선까지만 (칸 좌표)
+    const navB = (($('.nav') && $('.nav').getBoundingClientRect().bottom) || 56) - this.zone.getBoundingClientRect().top;
+    const minY = navB + this.SIZE + 4;
+    let lead = { x: this.mouse.x, y: Math.max(minY, this.mouse.y + this.SIZE * .35) };
     this.buns.forEach((b, i) => {
       const dx = lead.x - b.x, dy = lead.y - b.y, d = Math.hypot(dx, dy), want = i ? this.GAP : this.GAP * .9;
       let mx = 0, my = 0;
       if (d > want) { const k = Math.min(1, (d - want) / d) * .16; mx = dx * k; my = dy * k; }
-      b.x += mx; b.y += my;
+      b.x += mx; b.y = Math.max(minY, b.y + my);
       const moving = Math.hypot(mx, my) > .35;
       if (Math.abs(mx) > .3) b.left = mx < 0;
       this.setRun(b, moving);

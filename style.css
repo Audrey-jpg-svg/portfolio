@@ -1863,3 +1863,245 @@ html[data-theme="motto"] .project-body { background: #FBD3E4; }
 .pack-bunny .bf-5 { animation-delay: .44s !important; }
 .pack-bunny .bf-6 { animation-delay: .55s !important; }
 @media (hover: none) { .pack-layer { display: none; } }
+
+/* 모바일 About: 소개 문장 블록이 위, Contact가 아래 (헤더 글자가 어두운 패널에 묻히지 않게 페이지는 헤더 아래에서 시작) */
+@media (max-width: 760px) {
+  #page-about { margin-top: 0; }
+  #page-about .split-right { order: -1; }
+}
+@media (max-width: 760px) {
+  #page-about .split-title .split-left { padding-top: 8vh; padding-bottom: 12vh; }
+}
+
+/* 모바일 About: 위(소개)와 아래(Contact)를 화면 반반으로, 둘 다 가운데 높이에. Contact 글자는 소개 글자 시작선(패널 여백 5vw + 라벨 안쪽 10px)에 맞춤 */
+@media (max-width: 760px) {
+  #page-about .split-row { grid-template-rows: 1fr 1fr; min-height: calc(100dvh - var(--nav-h)); height: calc(100dvh - var(--nav-h)); }
+  /* 글자 시작선 = 헤더 'AUDREY' 글자 시작선(--header-left). 소개 라벨은 안쪽 여백 10px만큼 상자가 왼쪽으로 나옴 */
+  #page-about .split-right.about-panel { min-height: 0; padding: 24px 12px 24px calc(var(--header-left, 68px) - 10px) !important; justify-content: center !important; }
+  #page-about .split-title .split-left { min-height: 0; padding: 24px 24px 24px var(--header-left, 68px) !important; justify-content: center; }
+}
+/* 좁은 폰에서 소개 라벨 줄이 두 줄로 깨지지 않게: 가장 긴 줄(글자 크기의 약 21.4배 폭)이 남는 폭에 들어가도록 글자를 살짝 줄임 */
+@media (max-width: 760px) {
+  #page-about .about-label { font-size: min(15px, calc((100vw - var(--header-left, 68px) - 4px) / 21.6)); }
+  #page-about .about-label span { white-space: nowrap; }
+}
+
+/* 실험실 전용 토끼(Roamer): 무대 안에서만 뛰어다님. 헤더 토끼(.home-badge)와는 별개
+   모니터에 다가가면 모니터 뒤로 가려짐 (z-index를 모니터보다 낮춤) */
+.pg-roamer { position: absolute; left: 0; top: 0; right: auto; z-index: 30; padding: 0; border: 0; background: none; display: block; will-change: transform; }
+.pg-stage.zoomed > .pg-roamer, body.pg-zoomed #pgStage > .pg-roamer { z-index: 1; }
+/* 헤더 토끼: 실험실에서도 헤더 자리에. 모니터에 다가가면 헤더 글자처럼 같이 사라짐 */
+body[data-page="playground"] .home-badge { opacity: calc(1 - var(--pg-p, 0) * 1.8); cursor: pointer; }
+body.pg-zoomed[data-page="playground"] .home-badge { pointer-events: none; }
+
+/* 모바일 Work: 동그라미를 한 번 누르면 아래에서 미리보기(대표 이미지 + 설명)가 올라옴.
+   같은 동그라미를 한 번 더 누르거나 미리보기를 누르면 상세로, 빈 곳을 누르면 닫힘 */
+.work-go { display: none; }
+@media (max-width: 760px) {
+  .work-hover { display: flex; position: fixed; z-index: 40; left: 12px; right: 12px; bottom: calc(58px + env(safe-area-inset-bottom)); margin: 0;
+    padding: 14px 14px 12px; border-radius: 18px; gap: 0; cursor: pointer;
+    background: color-mix(in srgb, var(--paper) 92%, #fff); box-shadow: 0 18px 40px -16px rgba(40,10,40,.35), 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent);
+    opacity: 0; transform: translateY(24px); pointer-events: none; transition: opacity .35s cubic-bezier(.22,1,.36,1), transform .45s cubic-bezier(.22,1,.36,1); }
+  .work-hover.on { opacity: 1; transform: none; pointer-events: auto; }
+  .work-preview, .work-preview[hidden] { height: 22vh; width: 100%; }
+  .work-preview.empty { display: none; }
+  .work-hover .work-caption { margin: 10px 0 0; padding: 0 4px; font-size: 13px; line-height: 1.5; min-height: 0; }
+  .work-go { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-family: 'Unbounded', sans-serif; font-size: 11px; color: var(--ink); }
+  .work-go svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  /* 미리보기가 떠 있는 동안 아래 동그라미가 가려지지 않게 스크롤 여유를 더 줌 */
+  body.work-peek .work-stage { padding-bottom: calc(22vh + 200px); }
+}
+
+/* 모바일 상세: 왼쪽 시작선을 헤더 토끼(로고) 시작선과 맞추고, 이미지 판은 양옆 여백을 똑같이.
+   연도는 제목 바로 뒤에 이어서 (따로 줄을 바꾸지 않음) */
+@media (max-width: 760px) {
+  #page-project { padding-left: 24px; padding-right: 24px; }
+  #page-project .project-body, #page-project .project-head, #page-project .placeholder { width: 100%; margin-left: 0; margin-right: 0; }
+  #page-project h1#projectTitle { display: block; }
+  #page-project .pt-dot { display: flex; margin-bottom: 10px; }
+  #page-project .pt-name { display: inline; }
+  #page-project .pt-year { display: inline-block; margin: 0 0 0 .4em; vertical-align: text-top; line-height: 1.2; }
+}
+@media (max-width: 400px) {
+  #page-project { padding-left: 16px; padding-right: 16px; }
+}
+/* 제목 줄바꿈 자리: 모바일에서만 (예: 'JELLY-O!' 다음) */
+.pt-br { display: none; }
+@media (max-width: 760px) { .pt-br { display: inline; } }
+/* 제목 마지막 단어 + 연도는 한 줄로 붙어 다님. 모바일에서는 제목이 화면 폭에 맞게 살짝 작아져서 'sweeten your desk 2024'가 한 줄에 들어감 */
+.pt-tail { white-space: nowrap; }
+@media (max-width: 760px) {
+  #page-project h1#projectTitle { font-size: min(28px, calc((100vw - 78px) / 11.1)); }
+}
+/* 연도가 제목 마지막 단어에 붙어 다니게 된 뒤에도 넓은 화면에서 예전처럼 띄우고 위쪽에 맞춤 */
+#page-project .pt-tail .pt-year { display: inline-block; margin: 0 0 0 14px; vertical-align: text-top; line-height: 1.2; }
+@media (max-width: 760px) { #page-project .pt-tail .pt-year { margin-left: .4em; } }
+/* 연도: 제목 글자 높이의 가운데에 맞춤 (위에 매달리지 않게) */
+#page-project .pt-tail .pt-year, #page-project .pt-year { vertical-align: middle; margin-top: 0; position: relative; top: -.12em; }
+/* 제목과 연도 사이 간격 조금 더 */
+#page-project .pt-tail .pt-year { margin-left: 22px; }
+@media (max-width: 760px) { #page-project .pt-tail .pt-year { margin-left: .75em; } }
+/* PC(넓은 화면): 연도는 제목 가운데 높이에 맞추고, 간격만 원래대로 14px (넓은 간격은 모바일에서만) */
+@media (min-width: 761px) {
+  #page-project .pt-tail .pt-year { margin-left: 14px; }
+}
+
+/* 모바일 실험실 소개글: 가운데 정렬 대신 왼쪽 정렬, 시작선은 상세 페이지처럼 헤더 토끼(로고) 시작선 */
+@media (max-width: 760px) {
+  .pg-hint { text-align: left; padding: 0 24px; }
+}
+@media (max-width: 400px) {
+  .pg-hint { padding: 0 16px; }
+}
+
+/* 모바일 Work v2: 동그라미 두 줄(위 4개, 아래 3개 가운데 정렬), 대표 이미지와 설명은 PC처럼 그 아래 빈자리에.
+   (앞서 넣은 2열 격자, 아래에서 올라오는 미리보기 카드를 덮어씀) */
+@media (max-width: 760px) {
+  #page-work { height: auto; min-height: calc(100dvh - var(--nav-h)); }
+  .work-stage { position: static; min-height: calc(100dvh - var(--nav-h) - 64px); padding: 3vh 16px 80px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .work-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px 4px; width: 100%; max-width: 440px; }
+  .work-dot, .work-dot:has(.nowrap) { flex: none; width: calc((100% - 12px) / 4); min-width: 0; gap: 10px; }
+  .work-name, .work-dot:has(.nowrap) .work-name { width: auto; max-width: 100%; padding: 0 2px; font-size: 10px; }
+  /* 대표 이미지 자리: 카드 없이 동그라미 아래 (자리는 늘 비워 둬서 눌러도 동그라미가 밀리지 않음) */
+  .work-hover { position: static; left: auto; right: auto; bottom: auto; z-index: auto; width: 100%; margin: 4vh 0 0; padding: 0; border-radius: 0; background: none; box-shadow: none;
+    transform: translateY(14px); }
+  .work-hover.on { transform: none; }
+  .work-preview, .work-preview[hidden], .work-preview.empty { display: block; height: 24vh; width: 100%; }
+  .work-preview.empty { visibility: hidden; }
+  .work-hover .work-caption { margin: 2vh 0 0; padding: 0 8px; font-size: 13px; line-height: 1.55; }
+  body.work-peek .work-stage { padding-bottom: 80px; }
+}
+
+/* 모바일 실험실: 다가가기 전에도 맥이 화면 폭을 거의 채우게 (원래 절반 크기라 너무 작았음), 소개글 아래쪽에 */
+@media (max-width: 760px) {
+  .pg-rig { --w: 92vw; transform: translateY(calc((1 - var(--p)) * 6vh)) scale(calc(.9 + var(--p) * .1)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+}
+/* 모바일 줌 전 작은 맥 화면: 아이콘을 60%로 줄여 두 줄로 (Desk.layout이 자리를 잡음) */
+#desk.mini .desk-icon { transform: scale(var(--mini-s, .6)); transform-origin: 0 0; }
+/* 모바일 Work 대표 이미지 좌우 여백 = 상세 페이지 좌우 여백 (402px 이상 24px, 400px 이하 16px) */
+@media (max-width: 760px) {
+  .work-stage { padding-left: 24px; padding-right: 24px; }
+  .work-hover .work-caption { padding: 0; }
+}
+@media (max-width: 400px) {
+  .work-stage { padding-left: 16px; padding-right: 16px; }
+}
+/* 모바일 실험실 소개글: 왼쪽 시작선을 맥(모니터 테두리) 왼쪽 끝에 맞춤.
+   맥 폭 92vw x 0.9배, 테두리는 그 2.8%만큼 바깥 → 왼쪽 끝 = 50vw - 92vw*0.9*(0.5+0.028) ≈ 6.28vw */
+@media (max-width: 760px) {
+  .pg-hint { padding: 0 calc(50vw - 92vw * .9 * .528) !important; }
+}
+/* PC 실험실 맥: 줌 전 크기(--s0)와 가로 자리(--dx0)는 JS가 맞춤 (맥 오른쪽 여백 = 소개글 왼쪽 여백). 다가갈수록 원래대로 1배, 가운데로 */
+@media (min-width: 900px) {
+  .pg-rig { transform: translateX(calc((1 - var(--p)) * (19vw + var(--dx0, 0px)))) translateY(calc((1 - var(--p)) * -9%)) scale(calc(var(--s0, .58) + var(--p) * (1 - var(--s0, .58)))) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+}
+
+/* =========================================================
+   모바일 실험실: 맥 대신 아이폰 (휴대폰 폭 520px 이하에서만. 그보다 넓으면 바로 맥)
+   폭 --w = 화면 폭 60% (소개글 아래 남는 높이에 들어가게 줄어듦), 세로:가로 = 19.5:9
+   다가가면 커지다가 꽉 차면 바탕화면이 휴대폰 화면 전체로 (.full, 앞의 모바일 규칙)
+   ========================================================= */
+@media (max-width: 520px) {
+  .pg-rig { --w: min(60vw, calc((100dvh - 330px) * 9 / 19.5)); --side: calc(var(--w) * .045);
+    width: var(--w); aspect-ratio: 9 / 19.5;
+    transform: translateY(calc((1 - var(--p)) * (290px - 50dvh + var(--w) * 19.5 / 18))) scale(calc(1 + var(--p) * .55)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+  /* 몸체: 짙은 티타늄 테두리 + 얇은 금속 띠 */
+  .pg-monitor { inset: calc(var(--side) * -1); border-radius: calc(var(--w) * .17);
+    background: #1d1b1f;
+    box-shadow: 0 0 0 calc(var(--w) * .012) #b9b3b8, 0 0 0 calc(var(--w) * .016) #8e878c, 0 30px 60px -18px rgba(40,10,40,.45); }
+  .pg-monitor::before { display: none; }
+  .pg-camera, .pg-stand, .pg-floor { display: none; }
+  .pg-display, #desk.desk-screen { border-radius: calc(var(--w) * .13); }
+  /* 다이내믹 아일랜드 */
+  .pg-display::after { content: ''; position: absolute; z-index: 9600; left: 50%; top: calc(var(--w) * .035); width: calc(var(--w) * .3); height: calc(var(--w) * .085);
+    transform: translateX(-50%); border-radius: 999px; background: #0c0b0d; pointer-events: none; }
+  .pg-stage.full .pg-display::after { display: none; }
+  .pg-stage.full .pg-display, .pg-stage.full #desk { border-radius: 0; }
+  /* 소개글: 휴대폰은 가운데에 있으니 다시 헤더 토끼 시작선에 맞춤 */
+  .pg-hint { padding: 0 24px !important; }
+}
+@media (max-width: 400px) {
+  .pg-hint { padding: 0 16px !important; }
+}
+/* 모바일 실험실 소개글: 시작선 = 헤더 'AUDREY' 글자 시작선 (About과 같음) */
+@media (max-width: 760px) {
+  .pg-hint, .pg-hint { padding: 0 24px 0 var(--header-left, 68px) !important; }
+}
+@media (max-width: 400px) {
+  .pg-hint { padding: 0 16px 0 var(--header-left, 60px) !important; }
+}
+
+/* 모바일(아이폰) 독: 맥 독 대신 아이폰 독. 피그마, 일러스트레이터, 포토샵, 터미널 4개만, 화면 폭 가득 고르게.
+   크기는 바탕화면 폭(cqw) 기준이라 줌 전 작은 아이폰에서도, 꽉 찬 화면에서도 같은 비율 */
+@media (max-width: 520px) {
+  #desk .dock, .pg-stage.full #desk .dock {
+    left: 4cqw; right: 4cqw; width: auto; max-width: none; transform: none;
+    bottom: calc(3cqw + env(safe-area-inset-bottom)); padding: 3.6cqw 4cqw; gap: 0; justify-content: space-between;
+    border-radius: 9cqw; background: rgba(255,248,252,.35); border: 0;
+    box-shadow: none; backdrop-filter: blur(20px) saturate(1.5); -webkit-backdrop-filter: blur(20px) saturate(1.5); }
+  #desk .dock img, .pg-stage.full #desk .dock img { display: none; width: 15cqw; height: 15cqw; border-radius: 3.4cqw; }
+  #desk .dock img[alt="Figma"] { display: block; order: 1; }
+  #desk .dock img[alt="Illustrator"] { display: block; order: 2; }
+  #desk .dock img[alt="Photoshop"] { display: block; order: 3; }
+  #desk .dock img[alt="Terminal"] { display: block; order: 4; }
+  #desk .dock img:hover { transform: none; }
+  /* 창이 열려 독이 숨을 때도 아이폰 독 모양 그대로 아래로 */
+  #desk.dock-hidden .dock { transform: translateY(calc(100% + 6cqw)); }
+}
+/* 모바일 아이폰 크기: 몸체 좌우 끝이 소개글 시작선(헤더 'AUDREY' 시작선)과 같은 여백이 되게.
+   몸체 폭 = 화면 폭 - 여백 x2, 화면(--w)은 몸체의 1/1.09. 세로가 짧은 폰에서는 화면 밖으로 안 나가게 높이 한도 */
+@media (max-width: 520px) {
+  .pg-rig { --w: min(calc((100vw - 2 * var(--header-left, 68px)) / 1.056), calc((100dvh - 300px) * 9 / 20));
+    transform: translateY(calc((1 - var(--p)) * (258px - 50dvh + var(--w) * 19.5 / 18 + var(--side)))) scale(calc(1 + var(--p) * .55)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+}
+/* 꽉 찬 화면에서도 아이폰 독 아이콘 4개가 보이게 (위의 숨김 규칙보다 우선) */
+@media (max-width: 520px) {
+  .pg-stage #desk .dock img[alt="Figma"], .pg-stage #desk .dock img[alt="Illustrator"],
+  .pg-stage #desk .dock img[alt="Photoshop"], .pg-stage #desk .dock img[alt="Terminal"] { display: block; }
+}
+/* 모바일 실험실 소개글: 헤더 바로 아래로 올려서 아이폰과 간격을 넉넉히 */
+@media (max-width: 760px) {
+  .pg-hint { top: calc(var(--nav-h, 56px) + 14px); }
+}
+
+/* 맥, 아이폰 바탕화면: 컬러 모드(셔플)에 맞춰 바뀜. 각 모드 색을 밝게 풀어 그라데이션으로 (아이콘 글자색과 대비 유지) */
+html[data-theme="pink"] #desk.desk-screen { background:
+  radial-gradient(120% 90% at 18% 12%, #ffe3ef 0%, transparent 55%),
+  radial-gradient(100% 80% at 88% 92%, #f7a9c8 0%, transparent 55%),
+  linear-gradient(135deg, #ffd4e7, #fbc3dc 55%, #cfe3e3); }
+html[data-theme="salmon"] #desk.desk-screen { background:
+  radial-gradient(120% 90% at 18% 12%, #ffe1d6 0%, transparent 55%),
+  radial-gradient(100% 80% at 88% 92%, #d9df9f 0%, transparent 55%),
+  linear-gradient(135deg, #fbc3b2, #f7a58f 55%, #e6c9a2); }
+html[data-theme="butter"] #desk.desk-screen { background:
+  radial-gradient(120% 90% at 18% 12%, #fffbe2 0%, transparent 55%),
+  radial-gradient(100% 80% at 88% 92%, #bfe0a5 0%, transparent 55%),
+  linear-gradient(135deg, #f6ecb2, #eaeaaa 55%, #cfe4b0); }
+html[data-theme="motto"] #desk.desk-screen { background:
+  radial-gradient(120% 90% at 18% 12%, #fde4ef 0%, transparent 55%),
+  radial-gradient(100% 80% at 88% 92%, #b9adf3 0%, transparent 55%),
+  linear-gradient(135deg, #fbd3e4, #e2d3f5 55%, #c8bdf5); }
+html[data-theme="mint"] #desk.desk-screen { background:
+  radial-gradient(120% 90% at 18% 12%, #e4fcf9 0%, transparent 55%),
+  radial-gradient(100% 80% at 88% 92%, #f1e8d6 0%, transparent 55%),
+  linear-gradient(135deg, #c4f6f1, #a1f0ea 55%, #e3eedd); }
+
+/* 태블릿, 좁은 창(521~899px) 실험실: 맥 화면. 소개글은 왼쪽 정렬('AUDREY' 시작선), 맥은 그 아래 같은 좌우 여백으로.
+   맥 폭 --w: 몸체(테두리 포함 1.056배)가 좌우 여백 안에 들어가게, 세로가 짧으면 받침까지 화면 안에 들어가게 줄어듦 */
+@media (min-width: 521px) and (max-width: 899px) {
+  .pg-hint { left: 0; right: 0; width: auto; transform: none; text-align: left; top: calc(var(--nav-h, 56px) + 14px);
+    padding: 0 24px 0 var(--header-left, 68px) !important; }
+  .pg-rig { --w: min(calc((100vw - 2 * var(--header-left, 68px)) / 1.056), calc((100dvh - 300px) / .82));
+    transform: translateY(calc((1 - var(--p)) * (272px - 50dvh + var(--w) * 9 / 32))) scale(calc(1 + var(--p) * .12)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+}
+/* 761~899px도 다가가면 바탕화면이 화면을 꽉 채움 (760px 이하와 같게) */
+@media (min-width: 761px) and (max-width: 899px) {
+  .pg-stage.full .pg-rig { position: fixed; inset: 0; width: 100vw; height: 100dvh; aspect-ratio: auto; transform: none !important; z-index: 60; animation: pgFill .32s cubic-bezier(.2,.9,.25,1); }
+  .pg-stage.full .pg-monitor, .pg-stage.full .pg-stand, .pg-stage.full .pg-floor, .pg-stage.full .pg-glass { display: none; }
+  .pg-stage.full .pg-display, .pg-stage.full #desk { border-radius: 0; }
+  body:has(.pg-stage.full) .nav, body:has(.pg-stage.full) .home-badge, body:has(.pg-stage.full) .chip-corner { visibility: hidden; }
+  .pg-stage.full .desk-exit { display: inline-flex; align-items: center; gap: 6px; position: absolute; z-index: 8500; top: 12px; right: 12px; height: 36px; padding: 0 14px 0 10px; border-radius: 999px;
+    background: rgba(255,248,252,.55); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    border: 1px solid rgba(255,255,255,.7); color: var(--desk-icon, var(--ink)); font: 500 13px/1 'DM Sans', 'Pretendard', sans-serif; }
+  .pg-stage.full .desk-exit svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+}
