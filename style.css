@@ -2205,3 +2205,30 @@ html[data-theme="mint"] #desk.desk-screen { background:
   .nav, body.on-home .nav, body:not(.on-home) .nav { gap: 10px; }
   .nav nav, body.on-home .nav nav, body:not(.on-home) .nav nav { gap: 8px; }
 }
+
+/* 휴대폰 본문 시작선 한 칸 더 안쪽: 520px 이하 40px, 400px 이하 32px. 실험실, 아이폰, About, 상세, Work 대표 이미지 (헤더만 그대로) */
+@media (max-width: 520px) {
+  #page-project { padding-left: 40px; padding-right: 40px; }
+  .work-stage { padding-left: 40px; padding-right: 40px; }
+  .pg-hint { padding: 0 40px !important; }
+  .pg-rig { --w: calc((100vw - 80px) / 1.056); }
+  #page-about .split-right.about-panel { padding-left: 30px !important; }
+  #page-about .split-title .split-left { padding-left: 40px !important; }
+  #page-about .about-label { font-size: min(15px, calc((100vw - 30px - 12px - 4px) / 21.6)); }
+}
+@media (max-width: 400px) {
+  #page-project { padding-left: 32px; padding-right: 32px; }
+  .work-stage { padding-left: 32px; padding-right: 32px; }
+  .pg-hint { padding: 0 32px !important; }
+  .pg-rig { --w: calc((100vw - 64px) / 1.056); }
+  #page-about .split-right.about-panel { padding-left: 22px !important; }
+  #page-about .split-title .split-left { padding-left: 32px !important; }
+  #page-about .about-label { font-size: min(15px, calc((100vw - 22px - 12px - 4px) / 21.6)); }
+}
+/* 모바일 Contact 블록: 글 묶음을 전체적으로 조금 아래로 */
+@media (max-width: 760px) {
+  #page-about .split-title .split-left { padding-top: 72px !important; padding-bottom: 16px !important; }
+}
+/* 상세 제목: 본문 여백이 넓어진 만큼 글자를 맞춰서 '… your desk 2024'가 한 줄에 (연도 간격 포함) */
+@media (max-width: 520px) { #page-project h1#projectTitle { font-size: min(28px, calc((100vw - 80px - 52px) / 11.1)); } }
+@media (max-width: 400px) { #page-project h1#projectTitle { font-size: min(28px, calc((100vw - 64px - 52px) / 11.1)); } }

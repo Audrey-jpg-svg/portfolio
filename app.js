@@ -1964,8 +1964,13 @@ var Pack = {
   // 처음엔 칸 아래쪽에 한 줄로 앉아 있음
   home() {
     if (!this.zone) return;
-    const r = this.zone.getBoundingClientRect(), x0 = Math.min(r.width - 40, Math.max(40, (parseFloat(getComputedStyle(this.zone).paddingLeft) || 24) + 20));
-    this.buns.forEach((b, i) => { b.x = x0 + i * this.GAP; b.y = r.height - 70; });
+    const r = this.zone.getBoundingClientRect(), pad = parseFloat(getComputedStyle(this.zone).paddingLeft) || 24;
+    // 첫 토끼 왼쪽 끝 = 글 시작선 (토끼 자리는 가운데 기준이라 반 폭만큼 더)
+    const x0 = Math.min(r.width - 40, pad + this.SIZE / 2);
+    // 모바일: Download CV 아래에 간격을 두고 한 줄로. 넓은 화면은 칸 아래쪽
+    const cv = this.zone.querySelector('.cv-btn'), mobile = innerWidth <= 760;
+    const y0 = mobile && cv ? cv.getBoundingClientRect().bottom - r.top + 30 + this.SIZE : r.height - 70;
+    this.buns.forEach((b, i) => { b.x = x0 + i * this.GAP; b.y = y0; });
     this.mouse = null; this.paint(); this.recolor();
   },
   recolor() {
