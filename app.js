@@ -139,7 +139,7 @@ const WORKS = [
   { id: 'towercat', title: 'Tower Cat',                  domains: ['Product', 'Interactive'],           tier: 'main' },
   { id: 'ihatesweets', title: 'I hate sweets!',          domains: ['Interactive', 'Graphic'],           tier: 'sub' },
   { id: 'memes',    title: 'I LOVE MEMEs!',              domains: ['Graphic'],                          tier: 'sub' },
-  { id: 'wildwild', title: 'Client work',                 domains: ['Graphic', 'BX'],                    tier: 'sub' },
+  // { id: 'wildwild', title: 'Client work',              domains: ['Graphic', 'BX'],                    tier: 'sub' }, // 잠시 뺌 (다시 넣으려면 주석 해제)
 ];
 
 // Playground 실험: 누르면 사이트 안 창에서 바로 실행 (파일은 playground 폴더)
@@ -725,7 +725,7 @@ const Work = {
 };
 
 // 이미지를 바꾸면 이 값을 올려서 브라우저가 예전 이미지를 쓰지 않게 함
-var ASSET_V = '20261210b'; // var: 처음 로딩 때 위쪽 코드가 먼저 불러도 안전하게
+var ASSET_V = '20261215a'; // var: 처음 로딩 때 위쪽 코드가 먼저 불러도 안전하게
 // 상세 페이지 이미지 수 (images/work/<id>/01.jpg, 02.jpg ... Figma 보드에서 잘라 낸 것)
 const WORK_IMAGES = { towercat: 4, sweeten: 2, jongno: 3, wildwild: 4, tinyworld: 7, ihatesweets: 3, memes: 4 };
 // 실제로 써 볼 수 있는 작업: 상세 페이지 맨 위에 진짜 웹을 띄우고, 짧은 설명 세 줄

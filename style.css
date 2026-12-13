@@ -2239,3 +2239,7 @@ body:not([data-page="playground"]) .nav, body:not([data-page="playground"]) .chi
 @media (hover: none), (pointer: coarse), (max-width: 760px) {
   .intro .stick { display: block; width: 104px; }
 }
+/* 모바일 상세 하단 이전/다음: 위 이미지 판과 같은 폭, 같은 좌우 여백 (화면 폭 기준이라 오른쪽이 튀어나왔음) */
+@media (max-width: 760px) {
+  #page-project .project-pager { width: 100%; margin-left: 0; margin-right: 0; box-sizing: border-box; }
+}
