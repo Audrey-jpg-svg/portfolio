@@ -2171,3 +2171,37 @@ html[data-theme="mint"] #desk.desk-screen { background:
 @media (max-width: 760px) {
   #page-about .split-row { touch-action: none; }
 }
+
+/* =========================================================
+   휴대폰 왼쪽 시작선 한 칸 안쪽으로: 520px 이하 32px, 400px 이하 24px (예전 24px, 16px)
+   헤더 토끼, 실험실 글, About 글, 상세 페이지, Work 대표 이미지, 아이폰 좌우 여백 모두 같은 선
+   ========================================================= */
+@media (max-width: 520px) {
+  .nav, body.on-home .nav, body:not(.on-home) .nav { padding-left: 32px; }
+  #page-project { padding-left: 32px; padding-right: 32px; }
+  .work-stage { padding-left: 32px; padding-right: 32px; }
+  .pg-hint { padding: 0 32px !important; }
+  .pg-rig { --w: calc((100vw - 64px) / 1.056); }
+  #page-about .split-right.about-panel { padding-left: 22px !important; }
+  #page-about .split-title .split-left { padding-left: 32px !important; }
+  #page-about .about-label { font-size: min(15px, calc((100vw - 22px - 12px - 4px) / 21.6)); }
+}
+@media (max-width: 400px) {
+  .nav, body.on-home .nav, body:not(.on-home) .nav { padding-left: 24px; }
+  #page-project { padding-left: 24px; padding-right: 24px; }
+  .work-stage { padding-left: 24px; padding-right: 24px; }
+  .pg-hint { padding: 0 24px !important; }
+  .pg-rig { --w: calc((100vw - 48px) / 1.056); }
+  #page-about .split-right.about-panel { padding-left: 14px !important; }
+  #page-about .split-title .split-left { padding-left: 24px !important; }
+  #page-about .about-label { font-size: min(15px, calc((100vw - 14px - 12px - 4px) / 21.6)); }
+}
+/* 아이폰 그림자: 번짐을 줄여 또렷하게 */
+@media (max-width: 520px) {
+  .pg-monitor { box-shadow: 0 0 0 calc(var(--w) * .012) #b9b3b8, 0 0 0 calc(var(--w) * .016) #8e878c, 0 12px 22px -10px rgba(40,10,40,.32); }
+}
+/* 400px 이하: 시작선이 안쪽으로 들어간 만큼 헤더 메뉴 간격을 줄여 오른쪽 위 컬러 버튼과 겹치지 않게 */
+@media (max-width: 400px) {
+  .nav, body.on-home .nav, body:not(.on-home) .nav { gap: 10px; }
+  .nav nav, body.on-home .nav nav, body:not(.on-home) .nav nav { gap: 8px; }
+}
