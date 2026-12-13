@@ -1862,7 +1862,7 @@ html[data-theme="motto"] .project-body { background: #FBD3E4; }
 .pack-bunny .bf-4 { animation-delay: .33s !important; }
 .pack-bunny .bf-5 { animation-delay: .44s !important; }
 .pack-bunny .bf-6 { animation-delay: .55s !important; }
-@media (hover: none) { .pack-layer { display: none; } }
+/* (예전: 터치 기기에서는 토끼 무리를 숨김. 이제 터치로도 따라오므로 보임) */
 
 /* 모바일 About: 소개 문장 블록이 위, Contact가 아래 (헤더 글자가 어두운 패널에 묻히지 않게 페이지는 헤더 아래에서 시작) */
 @media (max-width: 760px) {
@@ -2104,4 +2104,70 @@ html[data-theme="mint"] #desk.desk-screen { background:
     background: rgba(255,248,252,.55); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4);
     border: 1px solid rgba(255,255,255,.7); color: var(--desk-icon, var(--ink)); font: 500 13px/1 'DM Sans', 'Pretendard', sans-serif; }
   .pg-stage.full .desk-exit svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+}
+
+/* 모바일(아이폰): 아이콘을 눌러 창이 열리면 독은 아래로 내려가 숨음 (꽉 찬 화면 규칙보다 우선) */
+@media (max-width: 520px) {
+  .pg-stage #desk.dock-hidden .dock, .pg-stage.full #desk.dock-hidden .dock { transform: translateY(calc(100% + 8cqw)); opacity: 0; pointer-events: none; transition: transform .38s cubic-bezier(.3,.8,.3,1), opacity .25s; }
+  .pg-stage #desk.dock-hidden .dock-hot { display: none; }
+}
+
+/* 꽉 찬 바탕화면의 Back 버튼: 아이폰 사파리는 화면 맨 위(상태 표시줄)를 덮으므로 그 아래(최소 56px)로 */
+@media (max-width: 899px) {
+  .pg-stage.full .desk-exit { top: max(56px, calc(12px + env(safe-area-inset-top, 0px))); }
+}
+
+/* =========================================================
+   좁은 화면(899px 이하) 실험실: 한 화면에 억지로 넣지 않고 위에서부터 차례로 쌓아 스크롤.
+   소개글('AUDREY' 시작선) → 여백 → 기기(아이폰 520px 이하, 맥 그 위). 기기 좌우 여백 = 소개글 시작선
+   기기를 누르면 다가가고, 꽉 차면 바탕화면이 화면 전체 (앞의 .full 규칙)
+   ========================================================= */
+@media (max-width: 899px) {
+  #page-playground { min-height: 0; height: auto; }
+  .pg-stage { position: relative; inset: auto; display: flex; flex-direction: column; align-items: center; overflow: visible; touch-action: pan-y;
+    padding: calc(var(--nav-h, 56px) + 18px) 0 56px; min-height: 100dvh; box-sizing: border-box; contain: none; }
+  .pg-hint { position: static; align-self: stretch; top: auto; transform: none; }
+  /* 스크롤하면 내용이 헤더 밑으로 비치지 않게 헤더에 바탕색 (다가갈 때 사라지는 건 그대로) */
+  body[data-page="playground"] .nav { background: var(--paper) !important; }
+}
+@media (max-width: 520px) {
+  .pg-rig { --w: calc((100vw - 2 * var(--header-left, 68px)) / 1.056); margin: calc(40px + var(--w) * .045) 0 calc(var(--w) * .045);
+    transform: scale(calc(1 + var(--p) * .3)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+}
+@media (min-width: 521px) and (max-width: 899px) {
+  .pg-rig { --w: calc((100vw - 2 * var(--header-left, 68px)) / 1.056); margin: 44px 0 calc(var(--w) * .26);
+    transform: scale(calc(1 + var(--p) * .12)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+}
+/* 꽉 찬 화면에서는 기기 여백(margin)을 없앰 (화면 맨 위부터 꽉 차게) */
+@media (max-width: 899px) { .pg-stage.full .pg-rig { margin: 0 !important; } }
+
+/* 모바일 About: 위 소개 블록을 더 길게 (소개 6 : Contact 4) */
+@media (max-width: 760px) {
+  #page-about .split-row { grid-template-rows: 3fr 2fr; }
+}
+/* 휴대폰(520px 이하): 실험실, About 글 시작선 = 헤더 토끼 왼쪽 끝 (헤더 여백 24px, 400px 이하 16px).
+   About 소개 라벨은 글자가 그 선에서 시작하고 배경 상자만 안쪽 여백(10px)만큼 바깥으로. 아이폰 좌우 여백도 같은 선 */
+@media (max-width: 520px) {
+  .pg-hint { padding: 0 24px !important; }
+  .pg-rig { --w: calc((100vw - 48px) / 1.056); }
+  #page-about .split-right.about-panel { padding-left: 14px !important; padding-right: 12px !important; }
+  #page-about .split-title .split-left { padding-left: 24px !important; }
+  #page-about .about-label { font-size: min(15px, calc((100vw - 14px - 12px - 4px) / 21.6)); }
+}
+@media (max-width: 400px) {
+  .pg-hint { padding: 0 16px !important; }
+  .pg-rig { --w: calc((100vw - 32px) / 1.056); }
+  #page-about .split-right.about-panel { padding-left: 6px !important; }
+  #page-about .split-title .split-left { padding-left: 16px !important; }
+  #page-about .about-label { font-size: min(15px, calc((100vw - 6px - 12px - 4px) / 21.6)); }
+}
+
+/* 모바일 인트로: 'HIT HIT!' 보이게 (옆에 둘 자리가 없어서 피냐타 위 가운데에) */
+@media (max-width: 760px) {
+  .intro .hit { display: block; left: 50%; right: auto; top: auto; bottom: calc(100% + 18px); transform: translateX(-50%); font-size: 16px; }
+}
+
+/* 모바일 About: 화면을 끌 때 스크롤 대신 발자국, 토끼 무리가 따라오게 (한 화면에 다 들어가는 페이지) */
+@media (max-width: 760px) {
+  #page-about .split-row { touch-action: none; }
 }

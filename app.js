@@ -1171,7 +1171,7 @@ const Desk = {
     new ResizeObserver(() => {
       this.layout();
       // 모바일: 바탕화면 크기가 바뀌면(꽉 찬 화면이 되거나 회전) 창도 새 크기에 맞춰 다시 잡음
-      if (this.el.clientWidth < 600) this.wins.forEach((w) => { if (w.classList.contains('dwin-max')) return; this.size(w); w.style.left = '8px'; w.style.top = '60px'; });
+      if (this.el.clientWidth < 600) this.wins.forEach((w) => { if (w.classList.contains('dwin-max')) return; this.size(w); w.style.left = '8px'; w.style.top = '100px'; });
       this.wins.forEach((w) => this.fit(w));
     }).observe(this.el);
     window.addEventListener('hashchange', () => setTimeout(() => this.layout(), 30));
@@ -1208,7 +1208,7 @@ const Desk = {
       DESK_APPS.forEach((app, i) => {
         if (app.moved) return this.clampIcon(app);
         app.btn.style.left = Math.round(8 + (i % cols) * cell + (cell - app.btn.offsetWidth) / 2) + 'px';
-        app.btn.style.top = (64 + Math.floor(i / cols) * rowH) + 'px';
+        app.btn.style.top = (104 + Math.floor(i / cols) * rowH) + 'px'; // 위쪽 100px: 아이폰 상태 표시줄 + Back 버튼 자리
       });
       return;
     }
@@ -1282,7 +1282,7 @@ const Desk = {
     const availH = this.el.clientHeight - this.top() - this.dockH();
     w.style.left = ((this.el.clientWidth - w.offsetWidth) / 2 + n * 26) + 'px';
     w.style.top = (this.top() + Math.max(12, (availH - w.offsetHeight) / 2) + n * 26 - 10) + 'px';
-    if (this.el.clientWidth < 600) { w.style.left = '8px'; w.style.top = '60px'; } // 모바일: Back 버튼 아래, 폭 가득
+    if (this.el.clientWidth < 600) { w.style.left = '8px'; w.style.top = '100px'; } // 모바일: 상태 표시줄, Back 버튼 아래, 폭 가득
     this.fit(w); this.focus(w); this.dragWin(w); this.resizeWin(w);
     w.querySelector('.dwin-x').addEventListener('click', () => this.close(w));
     if (app.file) w.querySelector('.dwin-full').addEventListener('click', () => this.maximize(w));
@@ -1334,7 +1334,7 @@ const Desk = {
       const ww = W - 16;
       w.style.width = ww + 'px'; w.style.height = 'auto';
       if (w.classList.contains('dwin-small')) w.style.height = Math.min(H - 20, w.offsetHeight) + 'px';
-      else { w.s = 1; w.style.height = (H - 72) + 'px'; }
+      else { w.s = 1; w.style.height = (H - 112) + 'px'; }
     } else if (w.classList.contains('dwin-small')) {
       w.style.width = '300px'; w.style.height = 'auto';
       w.style.height = Math.min(H - 20, w.offsetHeight) + 'px';
@@ -1424,6 +1424,7 @@ const PG = {
     const st = this.stage;
     window.addEventListener('wheel', (e) => {
       if (!this.active()) return;
+      if (innerWidth < 900 && this.target < .5) return; // 좁은 화면은 페이지가 스크롤됨: 스크롤로 다가가지 않고 기기를 눌러서 다가감
       // 열린 창 위에서는 창 안 스크롤을 우선 (핀치는 브라우저 확대를 막고 줌으로 씀)
       if (!e.ctrlKey && this.p > 0.9 && e.target.closest && e.target.closest('.dwin')) return;
       e.preventDefault();
@@ -1442,7 +1443,7 @@ const PG = {
     });
     let y0 = null; // 터치: 위아래로 끌기 (줌인된 화면 안에서는 아이콘, 창 조작 우선)
     st.addEventListener('touchstart', (e) => { y0 = (this.p > 0.9 && e.target.closest('#desk')) ? null : e.touches[0].clientY; }, { passive: true });
-    st.addEventListener('touchmove', (e) => { if (y0 == null) return; const y = e.touches[0].clientY; this.set(this.target + (y0 - y) * 0.004); y0 = y; this.settleSoon(); }, { passive: true });
+    st.addEventListener('touchmove', (e) => { if (y0 == null || innerWidth < 900) return; /* 좁은 화면: 끌기는 페이지 스크롤 */ const y = e.touches[0].clientY; this.set(this.target + (y0 - y) * 0.004); y0 = y; this.settleSoon(); }, { passive: true });
     window.addEventListener('pointermove', (e) => { this.tx = (e.clientX / innerWidth - .5) * 2; this.ty = (e.clientY / innerHeight - .5) * 2; });
     window.addEventListener('resize', () => { clearTimeout(this.hintT); this.hintT = setTimeout(() => this.alignHint(), 60); });
     if (document.fonts) document.fonts.ready.then(() => this.alignHint());
@@ -1846,10 +1847,18 @@ const Paws = {
     this.layer.className = 'paw-layer';
     document.body.appendChild(this.layer);
     addEventListener('pointermove', (e) => this.move(e), { passive: true });
+    // 터치(모바일): 손가락으로 누른 자리에 발자국 한 번, 끌면 지나간 길을 따라 찍힘. 손을 떼면 다음 터치는 새로 시작
+    addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch' || currentPage !== 'about' || (typeof Pack !== 'undefined' && Pack.inside(e.clientX, e.clientY))) return;
+      if (e.target.closest('a, button')) return;
+      this.last = null; this.stamp(e.clientX, e.clientY, -Math.PI / 2);
+    }, { passive: true });
+    addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') this.last = null; }, { passive: true });
     addEventListener('hashchange', () => this.clear());
   },
   move(e) {
-    if (currentPage !== 'about' || e.pointerType === 'touch') { this.last = null; return; }
+    if (currentPage !== 'about') { this.last = null; return; }
+    if (e.pointerType === 'touch' && !e.pressure && e.buttons === 0) return; // 터치는 누르고 끄는 동안만
     if (typeof Pack !== 'undefined' && Pack.inside(e.clientX, e.clientY)) { this.last = null; return; } // 토끼 무리 칸에서는 발자국 대신 토끼들이 따라옴
     const p = { x: e.clientX, y: e.clientY };
     if (!this.last) { this.last = p; this.dist = this.STRIDE * 0.6; return; }
@@ -1943,7 +1952,10 @@ var Pack = {
       const svg = src.cloneNode(true); svg.classList.remove('bunny-jump'); el.appendChild(svg);
       this.layer.appendChild(el); this.buns.push({ el, x: 0, y: 0, vx: 0, left: false, run: false });
     }
-    addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && this.inside(e.clientX, e.clientY)) { const r = this.zone.getBoundingClientRect(); this.mouse = { x: e.clientX - r.left, y: e.clientY - r.top }; } }, { passive: true });
+    // 마우스는 올리기만 해도, 터치는 누른 자리(끌면 따라감)로 토끼 무리가 따라옴. 손을 떼도 그 자리에 남아 있음
+    const lead = (e) => { if (this.inside(e.clientX, e.clientY)) { const r = this.zone.getBoundingClientRect(); this.mouse = { x: e.clientX - r.left, y: e.clientY - r.top }; } };
+    addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || (e.pointerType === 'touch' && e.buttons)) lead(e); }, { passive: true });
+    addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && !e.target.closest('a, button')) lead(e); }, { passive: true });
     addEventListener('hashchange', () => setTimeout(() => this.start(), 0));
     addEventListener('resize', () => this.home());
     this.start();
