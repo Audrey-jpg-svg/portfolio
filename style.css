@@ -2200,11 +2200,6 @@ html[data-theme="mint"] #desk.desk-screen { background:
 @media (max-width: 520px) {
   .pg-monitor { box-shadow: 0 0 0 calc(var(--w) * .012) #b9b3b8, 0 0 0 calc(var(--w) * .016) #8e878c, 0 12px 22px -10px rgba(40,10,40,.32); }
 }
-/* 400px 이하: 시작선이 안쪽으로 들어간 만큼 헤더 메뉴 간격을 줄여 오른쪽 위 컬러 버튼과 겹치지 않게 */
-@media (max-width: 400px) {
-  .nav, body.on-home .nav, body:not(.on-home) .nav { gap: 10px; }
-  .nav nav, body.on-home .nav nav, body:not(.on-home) .nav nav { gap: 8px; }
-}
 
 /* 휴대폰 본문 시작선 한 칸 더 안쪽: 520px 이하 40px, 400px 이하 32px. 실험실, 아이폰, About, 상세, Work 대표 이미지 (헤더만 그대로) */
 @media (max-width: 520px) {
@@ -2232,3 +2227,7 @@ html[data-theme="mint"] #desk.desk-screen { background:
 /* 상세 제목: 본문 여백이 넓어진 만큼 글자를 맞춰서 '… your desk 2024'가 한 줄에 (연도 간격 포함) */
 @media (max-width: 520px) { #page-project h1#projectTitle { font-size: min(28px, calc((100vw - 80px - 52px) / 11.1)); } }
 @media (max-width: 400px) { #page-project h1#projectTitle { font-size: min(28px, calc((100vw - 64px - 52px) / 11.1)); } }
+
+/* 휴대폰 헤더: 처음 자리로 (520px 이하 24px, 400px 이하 16px). 본문 시작선과는 따로 */
+@media (max-width: 520px) { .nav, body.on-home .nav, body:not(.on-home) .nav { padding-left: 24px; } }
+@media (max-width: 400px) { .nav, body.on-home .nav, body:not(.on-home) .nav { padding-left: 16px; } }
