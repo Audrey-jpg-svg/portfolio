@@ -1265,6 +1265,7 @@ const Desk = {
   },
   open(app) {
     if (app.kind === 'pinata') return Intro.show(true);
+    if (this.wins.has(app.name) && !this.wins.get(app.name).isConnected) this.wins.delete(app.name); // 화면에서 사라진 창이 목록에만 남아 있으면 지우고 새로 엶
     if (this.wins.has(app.name)) return this.focus(this.wins.get(app.name));
     // 너무 많이 열면 제일 오래된 창부터 닫음 (실험이 무거워서)
     if (this.wins.size >= this.maxWins) this.close(this.wins.values().next().value);
