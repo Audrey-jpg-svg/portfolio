@@ -581,6 +581,7 @@ const Work = {
         $('#workCaption').innerHTML = (DESC[w.id] || '').replace(/<br>/g, ' '); // 호버 설명은 한 줄로
         const pv = $('#workPreview');
         // 대표 이미지가 없어도 자리는 남겨서 설명 줄 높이가 같게
+        pv.classList.toggle('logo', w.id in COVER_FILE); // 로고 그림(Tiny World)은 사진보다 작게
         if (cover) { pv.src = cover; pv.alt = w.title; pv.classList.remove('empty'); } else { pv.removeAttribute('src'); pv.alt = ''; pv.classList.add('empty'); }
         // 이미 켜져 있던 상태(옆 동그라미로 바로 옮김)에서도 이미지와 설명이 같은 속도로 새로 떠오르게
         if (+getComputedStyle($('#workHover')).opacity > 0.3) $('#workHover').animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 1000, easing: 'cubic-bezier(.22,1,.36,1)' });
@@ -725,7 +726,7 @@ const Work = {
 };
 
 // 이미지를 바꾸면 이 값을 올려서 브라우저가 예전 이미지를 쓰지 않게 함
-var ASSET_V = '20261215e'; // var: 처음 로딩 때 위쪽 코드가 먼저 불러도 안전하게
+var ASSET_V = '20261215f'; // var: 처음 로딩 때 위쪽 코드가 먼저 불러도 안전하게
 // 상세 페이지 이미지 수 (images/work/<id>/01.jpg, 02.jpg ... Figma 보드에서 잘라 낸 것)
 const WORK_IMAGES = { towercat: 4, sweeten: 2, jongno: 3, wildwild: 4, tinyworld: 7, ihatesweets: 3, memes: 4 };
 // 실제로 써 볼 수 있는 작업: 상세 페이지 맨 위에 진짜 웹을 띄우고, 짧은 설명 세 줄

@@ -2243,3 +2243,9 @@ body:not([data-page="playground"]) .nav, body:not([data-page="playground"]) .chi
 @media (max-width: 760px) {
   #page-project .project-pager { width: 100%; margin-left: 0; margin-right: 0; box-sizing: border-box; }
 }
+
+/* Work 호버: 로고로 된 대표 이미지(Tiny World)는 사진만큼 크지 않게, 같은 칸 안에서 작게 */
+.work-preview.logo { padding: 8vh 0; box-sizing: border-box; }
+
+/* 실험실 맥 화면: 선택한 아이콘 이름 배경은 각지게 (둥근 모서리 없음) */
+#desk .desk-icon span { border-radius: 0; }
