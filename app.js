@@ -725,13 +725,13 @@ const Work = {
 };
 
 // 이미지를 바꾸면 이 값을 올려서 브라우저가 예전 이미지를 쓰지 않게 함
-var ASSET_V = '20261215c'; // var: 처음 로딩 때 위쪽 코드가 먼저 불러도 안전하게
+var ASSET_V = '20261215e'; // var: 처음 로딩 때 위쪽 코드가 먼저 불러도 안전하게
 // 상세 페이지 이미지 수 (images/work/<id>/01.jpg, 02.jpg ... Figma 보드에서 잘라 낸 것)
 const WORK_IMAGES = { towercat: 4, sweeten: 2, jongno: 3, wildwild: 4, tinyworld: 7, ihatesweets: 3, memes: 4 };
 // 실제로 써 볼 수 있는 작업: 상세 페이지 맨 위에 진짜 웹을 띄우고, 짧은 설명 세 줄
 const WORK_LIVE = {
   tinyworld: {
-    url: 'https://tiny-world-nu.vercel.app',
+    url: 'https://audreyx.work/tinyworld/',
     hero: 'images/work/tinyworld/poster.webp',    // 영상 첫 화면 (영상이 뜨기 전에 보임)
     video: 'images/work/tinyworld/demo.mp4',      // 툴 시연 영상 (누르면 실제 툴로)
   },
