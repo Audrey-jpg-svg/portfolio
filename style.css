@@ -2294,6 +2294,18 @@ body:not([data-page="playground"]) .nav, body:not([data-page="playground"]) .chi
   .work-stage { padding-left: 32px; padding-right: 32px; }
   .work-line { gap: 24px 22px; }
   .work-dot, .work-dot:has(.nowrap) { width: calc((100% - 66px) / 4); }
-  /* 메인 문구: 조금 크게, 넘치면 두 줄 */
-  .drop-text { font-size: 18px; white-space: normal; width: min(250px, calc(100% - 64px)); text-align: center; line-height: 1.35; } /* drop something / interesting here */
+  /* 메인 문구: 한 줄 그대로, 좌우 여백 안에서 최대한 크게 */
+  .drop-text { font-size: min(17px, calc((100vw - 64px) / 19)); white-space: nowrap; } /* 한 줄 유지: 좌우 32px 안에 들어가는 가장 큰 크기 */
 }
+
+/* 모바일 Work 이름: 'Jongno-gu'처럼 한 덩어리 줄은 칸보다 조금 넓어도 끊지 않고 가운데로 */
+@media (max-width: 760px) {
+  .work-dot[data-work="jongno"] .work-name, .work-dot[data-work="jongno"] .work-name .nowrap,
+  .work-dot[data-work="tinyworld"] .work-name, .work-dot[data-work="towercat"] .work-name { max-width: none; white-space: nowrap; } /* Tiny World, Tower Cat: 한 줄 */
+  .work-dot[data-work="sweeten"] .work-name, .work-dot[data-work="sweeten"] .work-name .nowrap { max-width: none; white-space: nowrap; } /* JELLY-O! / sweeten / your desk 세 줄 (줄바꿈은 m-br) */
+}
+
+/* 작업 이름: 모바일 전용 줄바꿈은 넓은 화면에서 숨김, 여러 줄 이름은 줄 간격을 조금 넓게 */
+br.m-br { display: none; }
+@media (max-width: 760px) { br.m-br { display: inline; } }
+.work-name { line-height: 1.5; }

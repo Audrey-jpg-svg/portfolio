@@ -574,8 +574,8 @@ const Work = {
     WORKS.forEach((w) => {
       const a = document.createElement('a');
       a.className = 'work-dot'; a.href = '#project/' + w.id; a.dataset.work = w.id;
-      // 이름 줄바꿈: 종로는 한 줄로, 'JELLY-O!'는 뒤에서 한 번 (둘째 줄은 더 나뉘지 않게)
-      const NAME_HTML = { jongno: '<span class="nowrap">Jongno-gu BI Merch</span>', sweeten: 'JELLY-O!<br><span class="nowrap">sweeten your desk</span>' };
+      // 이름 줄바꿈: 종로는 'Jongno-gu / BI Merch' 두 줄, 'JELLY-O!'는 뒤에서 한 번 (둘째 줄은 더 나뉘지 않게)
+      const NAME_HTML = { jongno: '<span class="nowrap">Jongno-gu</span><br><span class="nowrap">BI Merch</span>', sweeten: 'JELLY-O!<br><span class="nowrap">sweeten<br class="m-br"> your desk</span>' };
       a.innerHTML = `<span class="work-name">${NAME_HTML[w.id] || w.title}</span>`;
       a.prepend(makeCircle(w, 100));
       // 대표 이미지 = images/work/<id>/cover.webp (상세 이미지에서 골라 만든 것, 미리 불러 둠)
@@ -730,7 +730,7 @@ const Work = {
 };
 
 // 이미지를 바꾸면 이 값을 올려서 브라우저가 예전 이미지를 쓰지 않게 함
-var ASSET_V = '20261217l'; // var: 처음 로딩 때 위쪽 코드가 먼저 불러도 안전하게
+var ASSET_V = '20261217o'; // var: 처음 로딩 때 위쪽 코드가 먼저 불러도 안전하게
 // 상세 페이지 이미지 수 (images/work/<id>/01.jpg, 02.jpg ... Figma 보드에서 잘라 낸 것)
 const WORK_IMAGES = { towercat: 4, sweeten: 2, jongno: 3, wildwild: 4, tinyworld: 7, ihatesweets: 3, memes: 4 };
 // 실제로 써 볼 수 있는 작업: 상세 페이지 맨 위에 진짜 웹을 띄우고, 짧은 설명 세 줄
