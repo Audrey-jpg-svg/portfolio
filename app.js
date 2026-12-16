@@ -365,7 +365,7 @@ const Home = {
     b.el.addEventListener('pointerenter', () => { b.hover = true; });
     b.el.addEventListener('pointerleave', () => { b.hover = false; });
     b.el.addEventListener('pointerdown', (e) => {
-      b.el.setPointerCapture(e.pointerId);
+      try { b.el.setPointerCapture(e.pointerId); } catch (err) {} // 캡처가 실패해도 드래그는 시작되게
       b.drag = true; moved = false; sx = lastX = e.clientX; sy = lastY = e.clientY;
       b.el.classList.add('dragging');
     });
@@ -390,6 +390,10 @@ const Home = {
     };
     b.el.addEventListener('pointerup', end);
     b.el.addEventListener('pointercancel', end);
+    // 모바일 Safari: 처음 들어왔을 때 손가락으로 끌면 브라우저가 화면 스크롤로 가져가서 드래그가 끊기는 경우가 있음.
+    // 터치 이벤트 자체를 막아 두면 스크롤로 넘어가지 않고 끝까지 드래그로 이어짐 (이동은 pointerup에서 처리하므로 click은 필요 없음)
+    b.el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+    b.el.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
   },
 
   nearCenter(b) {
