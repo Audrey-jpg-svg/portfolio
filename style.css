@@ -2249,3 +2249,6 @@ body:not([data-page="playground"]) .nav, body:not([data-page="playground"]) .chi
 
 /* 실험실 맥 화면: 선택한 아이콘 이름 배경은 각지게 (둥근 모서리 없음) */
 #desk .desk-icon span { border-radius: 0; }
+
+/* I hate sweets 상세: 타입툴과 같은 핑크 바탕 + 병원 아이콘 패턴을 본문 전체에 깔기 */
+#projectBody[data-work="ihatesweets"] { background: #FFE6FA url('images/work/ihatesweets/pattern.png?v=1') repeat; background-size: 740px auto; }
