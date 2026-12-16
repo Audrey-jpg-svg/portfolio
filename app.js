@@ -730,7 +730,7 @@ const Work = {
 };
 
 // 이미지를 바꾸면 이 값을 올려서 브라우저가 예전 이미지를 쓰지 않게 함
-var ASSET_V = '20261217g'; // var: 처음 로딩 때 위쪽 코드가 먼저 불러도 안전하게
+var ASSET_V = '20261217k'; // var: 처음 로딩 때 위쪽 코드가 먼저 불러도 안전하게
 // 상세 페이지 이미지 수 (images/work/<id>/01.jpg, 02.jpg ... Figma 보드에서 잘라 낸 것)
 const WORK_IMAGES = { towercat: 4, sweeten: 2, jongno: 3, wildwild: 4, tinyworld: 7, ihatesweets: 3, memes: 4 };
 // 실제로 써 볼 수 있는 작업: 상세 페이지 맨 위에 진짜 웹을 띄우고, 짧은 설명 세 줄
@@ -1184,7 +1184,7 @@ const Desk = {
     // 모바일: 바탕화면이 화면을 꽉 채우면 바깥을 누를 곳이 없으니, 나가기 버튼으로 멀어짐 (CSS가 모바일에서만 보여 줌)
     const exit = document.createElement('button');
     exit.type = 'button'; exit.className = 'desk-exit'; exit.setAttribute('aria-label', 'Leave the desk');
-    exit.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Back';
+    exit.innerHTML = '<svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><svg class="ic-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span class="exit-label">Back</span>'; // 모바일: < Back, 맥(넓은 화면): X만
     exit.addEventListener('click', (e) => { e.stopPropagation(); [...this.wins.values()].forEach((w) => this.close(w)); PG.set(0); });
     this.el.appendChild(exit);
     // 바탕 빈 곳 누르면 선택 해제
@@ -1231,7 +1231,7 @@ const Desk = {
       DESK_APPS.forEach((app, i) => {
         if (app.moved) return this.clampIcon(app);
         app.btn.style.left = Math.round(8 + (i % cols) * cell + (cell - app.btn.offsetWidth) / 2) + 'px';
-        app.btn.style.top = (104 + Math.floor(i / cols) * rowH) + 'px'; // 위쪽 100px: 아이폰 상태 표시줄 + Back 버튼 자리
+        app.btn.style.top = (66 + Math.floor(i / cols) * rowH) + 'px'; // 위쪽: 왼쪽 위 Back 버튼 아래부터
       });
       return;
     }
@@ -1306,7 +1306,7 @@ const Desk = {
     const availH = this.el.clientHeight - this.top() - this.dockH();
     w.style.left = ((this.el.clientWidth - w.offsetWidth) / 2 + n * 26) + 'px';
     w.style.top = (this.top() + Math.max(12, (availH - w.offsetHeight) / 2) + n * 26 - 10) + 'px';
-    if (this.el.clientWidth < 600) { w.style.left = '8px'; w.style.top = '100px'; } // 모바일: 상태 표시줄, Back 버튼 아래, 폭 가득
+    if (this.el.clientWidth < 600) { w.style.left = '8px'; w.style.top = '58px'; } // 모바일: Back 버튼 아래, 폭 가득
     this.fit(w); this.focus(w); this.dragWin(w); this.resizeWin(w);
     w.querySelector('.dwin-x').addEventListener('click', () => this.close(w));
     if (app.file) w.querySelector('.dwin-full').addEventListener('click', () => this.maximize(w));
@@ -1731,6 +1731,11 @@ const Intro = {
     location.hash = 'home';
     route();
     const intro = $('#intro');
+    if (!burst) { // Skip: 날아갈 조각이 없으니 기다리지 않고 바로 짧게 사라짐
+      intro.classList.add('fade', 'skip-out');
+      setTimeout(() => { intro.hidden = true; intro.classList.remove('fade', 'skip-out'); $('#confetti').innerHTML = ''; }, 260);
+      return;
+    }
     intro.classList.add('clear');   // 바탕만 먼저 투명하게: 뒤에서 홈이 드러나고 조각은 계속 날아감
     setTimeout(() => intro.classList.add('fade'), 900); // 종이 조각이 다 날아간 뒤
     setTimeout(() => { intro.hidden = true; intro.classList.remove('clear', 'fade'); $('#confetti').innerHTML = ''; }, 1400);
@@ -1839,7 +1844,11 @@ function boot() {
     stickCur.style.top = (e.clientY - h * 0.13) + 'px';
     stickCur.classList.add('live');
   });
-  $('#skipBtn').addEventListener('click', () => Intro.finish(false));
+  // Skip: 그냥 사라지지 않고 피냐타가 바로 깨지면서 동그라미가 튀어나옴 (한 번만)
+  $('#skipBtn').addEventListener('click', () => {
+    if (Intro.hits >= CONFIG.hitsToBreak) return;
+    Intro.hits = CONFIG.hitsToBreak - 1; Intro.hit();
+  });
   // 이력서: 파일이 생기면 CV_URL에 경로를 넣으면 다운로드됨. 지금은 잠깐 Coming soon 표시
   const cv = $('#cvBtn');
   cv.addEventListener('click', () => {

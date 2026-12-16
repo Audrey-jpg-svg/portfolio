@@ -2257,3 +2257,34 @@ body:not([data-page="playground"]) .nav, body:not([data-page="playground"]) .chi
 .live-hero video { cursor: default; }
 .live-cta { cursor: pointer; }
 .live-cta:hover { text-decoration-thickness: 2.5px; }
+
+/* 꽉 찬 바탕화면의 Back 버튼 (모바일): 왼쪽 위 구석으로. 화면은 상태 표시줄 아래에서 시작하므로 위 여백만 조금 */
+@media (max-width: 899px) {
+  .pg-stage.full .desk-exit { top: 10px; left: 12px; right: auto; }
+}
+
+/* 피냐타 Skip: 바로 짧게 사라짐 */
+.intro.skip-out { transition: opacity .25s ease; }
+
+/* 실험실 줌 아웃: 소개글 흐림이 꼬리처럼 오래 남지 않게, 다가간 정도가 30% 아래면 바로 선명하게 */
+.pg-hint, .pg-stand { filter: blur(max(0px, calc((var(--p) - .3) * 14px))); }
+
+/* 바탕화면 나가기 버튼: 모바일은 < Back, 넓은 화면(맥)은 다가간 상태에서 오른쪽 위 X만 */
+.desk-exit .ic-x { display: none; }
+@media (min-width: 900px) {
+  .pg-stage.zoomed .desk-exit {
+    display: grid; place-items: center; position: absolute; z-index: 8500; top: 14px; right: 14px; left: auto;
+    width: 34px; height: 34px; padding: 0; border-radius: 50%; cursor: pointer;
+    background: rgba(255,248,252,.55); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    border: 1px solid rgba(255,255,255,.7); color: var(--desk-icon, var(--ink)); box-shadow: 0 6px 18px -6px rgba(60,20,70,.3);
+  }
+  .pg-stage.zoomed .desk-exit .ic-back, .pg-stage.zoomed .desk-exit .exit-label { display: none; }
+  .pg-stage.zoomed .desk-exit .ic-x { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .pg-stage.zoomed .desk-exit:hover { background: rgba(255,248,252,.85); }
+}
+
+/* 모바일 Work 아래 영역 칩: 옆으로 넘치지 않게 두 줄로 감싸고 좌우 여백 지키기 */
+@media (max-width: 760px) {
+  #workFilters { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; overflow: visible; gap: 10px 22px; padding: 8px 20px; }
+  #workFilters > .chip:first-child, #workFilters > .chip:last-child { margin-left: 0; margin-right: 0; }
+}
