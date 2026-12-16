@@ -2288,3 +2288,12 @@ body:not([data-page="playground"]) .nav, body:not([data-page="playground"]) .chi
   #workFilters { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; overflow: visible; gap: 10px 22px; padding: 8px 20px; }
   #workFilters > .chip:first-child, #workFilters > .chip:last-child { margin-left: 0; margin-right: 0; }
 }
+
+/* 모바일 Work: 좌우 여백을 실험실, About과 같은 32px로, 동그라미 사이는 넉넉하게 */
+@media (max-width: 760px) {
+  .work-stage { padding-left: 32px; padding-right: 32px; }
+  .work-line { gap: 24px 22px; }
+  .work-dot, .work-dot:has(.nowrap) { width: calc((100% - 66px) / 4); }
+  /* 메인 문구: 조금 크게, 넘치면 두 줄 */
+  .drop-text { font-size: 18px; white-space: normal; width: min(250px, calc(100% - 64px)); text-align: center; line-height: 1.35; } /* drop something / interesting here */
+}

@@ -634,7 +634,7 @@ const Work = {
     const extra = (shown.some((w) => w.id === 'sweeten') ? 20 : 0) + (shown.some((w) => w.id === 'jongno') ? 40 : 0); // 줄바꿈 안 하는 긴 이름 줄이 차지하는 여분 폭
     const avail = (mobile ? vw - 48 : vw * 0.88) - gap * (shown.length - 1) - extra;
     // 모바일: 두 줄(위 4개, 아래 3개). 한 칸 폭의 82%쯤이 큰 동그라미 (최대 84px)
-    const base = Math.max(44, Math.min(150, mobile ? Math.min(84, ((vw - 32 - 3 * 4) / 4) * 0.82) : avail / units));
+    const base = Math.max(44, Math.min(150, mobile ? Math.min(84, ((Math.min(vw, 440) - 64 - 3 * 22) / 4) * 0.95) : avail / units)); // 모바일: 좌우 32px(다른 페이지와 같은 여백), 칸 사이 22px
     $('#workLine').style.setProperty('--gap', gap + 'px');
     $('#workLine').style.setProperty('--max', Math.round(shown.some((w) => w.tier === 'main') ? base : base * 0.68) + 'px');
     document.querySelectorAll('#workLine .work-dot').forEach((a) => {
@@ -730,7 +730,7 @@ const Work = {
 };
 
 // 이미지를 바꾸면 이 값을 올려서 브라우저가 예전 이미지를 쓰지 않게 함
-var ASSET_V = '20261217k'; // var: 처음 로딩 때 위쪽 코드가 먼저 불러도 안전하게
+var ASSET_V = '20261217l'; // var: 처음 로딩 때 위쪽 코드가 먼저 불러도 안전하게
 // 상세 페이지 이미지 수 (images/work/<id>/01.jpg, 02.jpg ... Figma 보드에서 잘라 낸 것)
 const WORK_IMAGES = { towercat: 4, sweeten: 2, jongno: 3, wildwild: 4, tinyworld: 7, ihatesweets: 3, memes: 4 };
 // 실제로 써 볼 수 있는 작업: 상세 페이지 맨 위에 진짜 웹을 띄우고, 짧은 설명 세 줄
