@@ -2252,3 +2252,8 @@ body:not([data-page="playground"]) .nav, body:not([data-page="playground"]) .chi
 
 /* I hate sweets 상세: 타입툴과 같은 핑크 바탕 + 병원 아이콘 패턴을 본문 전체에 깔기 */
 #projectBody[data-work="ihatesweets"] { background: #FFE6FA url('images/work/ihatesweets/pattern.png?v=1') repeat; background-size: 740px auto; }
+
+/* Tiny World: 영상은 링크가 아님. 아래 Try 글자만 링크 */
+.live-hero video { cursor: default; }
+.live-cta { cursor: pointer; }
+.live-cta:hover { text-decoration-thickness: 2.5px; }

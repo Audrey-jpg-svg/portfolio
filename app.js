@@ -730,7 +730,7 @@ const Work = {
 };
 
 // 이미지를 바꾸면 이 값을 올려서 브라우저가 예전 이미지를 쓰지 않게 함
-var ASSET_V = '20261217e'; // var: 처음 로딩 때 위쪽 코드가 먼저 불러도 안전하게
+var ASSET_V = '20261217g'; // var: 처음 로딩 때 위쪽 코드가 먼저 불러도 안전하게
 // 상세 페이지 이미지 수 (images/work/<id>/01.jpg, 02.jpg ... Figma 보드에서 잘라 낸 것)
 const WORK_IMAGES = { towercat: 4, sweeten: 2, jongno: 3, wildwild: 4, tinyworld: 7, ihatesweets: 3, memes: 4 };
 // 실제로 써 볼 수 있는 작업: 상세 페이지 맨 위에 진짜 웹을 띄우고, 짧은 설명 세 줄
@@ -1085,12 +1085,24 @@ const Project = {
     const live = WORK_LIVE[w.id];
     if (live) {
       body.insertAdjacentHTML('afterbegin', `
-        <a class="live-hero" href="${live.url}" target="_blank" rel="noopener" aria-label="Open ${w.title}">
-          ${live.video ? `<video src="${live.video}?v=${ASSET_V}" poster="${live.hero}?v=${ASSET_V}" autoplay muted loop playsinline preload="metadata" aria-label="${w.title} demo"></video>` : `<img src="${live.hero}" alt="${w.title} screen">`}
-          <span class="live-cta">Try ${w.title}</span>
-        </a>${live.unfold ? `
+        <div class="live-hero">
+          ${live.video ? `<video src="${live.video}?v=${ASSET_V}" poster="${live.hero}?v=${ASSET_V}" autoplay muted loop playsinline disablepictureinpicture preload="auto" aria-label="${w.title} demo"></video>` : `<img src="${live.hero}" alt="${w.title} screen">`}
+          <a class="live-cta" href="${live.url}" target="_blank" rel="noopener">Try ${w.title}</a>
+        </div>${live.unfold ? `
         <div class="tw-unfold" role="img" aria-label="Mandala unfolding" title="Click to replay">${Array.from({ length: live.unfold }, (_, k) => `<img src="images/work/${w.id}/unfold-${k + 1}.webp" alt="">`).join('')}</div>` : ''}${live.photos ? `
         <img class="tw-photos" src="${live.photos}" alt="Photo cards with mandalas" loading="lazy">` : ''}`);
+      // 데모 영상 자동 재생 보강: innerHTML로 넣은 video는 Safari에서 muted가 안 먹어 자동 재생이 막히는 경우가 있음.
+      // 직접 음소거하고 재생을 시도, 막히면 화면을 처음 만지거나 영상을 누를 때 다시 재생 (영상은 링크가 아님)
+      const demo = body.querySelector('.live-hero video');
+      if (demo) {
+        demo.muted = true; demo.defaultMuted = true;
+        const playDemo = () => { if (demo.isConnected && demo.paused) demo.play().catch(() => {}); };
+        playDemo();
+        demo.addEventListener('loadeddata', playDemo, { once: true });
+        demo.addEventListener('click', playDemo);
+        addEventListener('touchstart', playDemo, { once: true, passive: true });
+        addEventListener('pointerdown', playDemo, { once: true });
+      }
       // 만다라 펼치기: 화면에 들어오면 단계 이미지를 하나씩 켜며 안쪽에서 바깥으로 펼침.
       // 다 펼친 뒤 잠깐 머물렀다가 처음부터 다시 (계속 반복, 다른 페이지로 가면 멈춤. 누르면 바로 다시)
       const uf = body.querySelector('.tw-unfold');
